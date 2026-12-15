@@ -9,6 +9,7 @@ public class ChemistryMod {
 
 	public ChemistryMod(IEventBus modEventBus) {
 		ChemistryModBlocks.BLOCKS.register(modEventBus);
+		ChemistryModBlockEntityTypes.BLOCK_ENTITY_TYPES.register(modEventBus);
 		ChemistryModItems.ITEMS.register(modEventBus);
 	}
 }
