@@ -1,8 +1,9 @@
-package uk.blazestone.chemistrymod;
+package uk.blazestone.chemistrymod.registry;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
 
 import java.util.function.Supplier;

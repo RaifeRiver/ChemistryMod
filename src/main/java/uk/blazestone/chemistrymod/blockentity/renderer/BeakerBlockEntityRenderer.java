@@ -10,9 +10,14 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
+import uk.blazestone.chemistrymod.element.Element;
+import uk.blazestone.chemistrymod.item.component.ElementComponent;
+
+import java.util.Optional;
 
 public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBlockEntity> {
 	private static final ResourceLocation WHITE_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -27,15 +32,20 @@ public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBloc
 
 	@Override
 	public void render(@NotNull BeakerBlockEntity beakerBlockEntity, float partialTick, @NotNull PoseStack poseStack, @NotNull MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-		float fillLevel = beakerBlockEntity.getFillLevel();
-		if (fillLevel == 0.0f) {
+		ElementComponent elementComponent = beakerBlockEntity.getElement();
+		if (elementComponent == null) {
 			return;
 		}
+		Optional<Holder<Element>> elementHolder = elementComponent.element();
+		if (elementHolder.isEmpty() || elementComponent.volume() == 0.0f) {
+			return;
+		}
+		Element element = elementHolder.get().value();
 		poseStack.pushPose();
 		poseStack.translate(4.0f / 16.0f, 1.0f / 16.0f, 4.0f / 16.0f);
-		poseStack.scale(1f, fillLevel, 1f);
+		poseStack.scale(1f, elementComponent.volume() / 0.15625f, 1f);
 		VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEXTURE));
-		mChemicalModelPart.render(poseStack, vertexConsumer, packedLight, packedOverlay, 0x8020E080);
+		mChemicalModelPart.render(poseStack, vertexConsumer, packedLight, packedOverlay, element.name().hashCode());
 		poseStack.popPose();
 	}
 }

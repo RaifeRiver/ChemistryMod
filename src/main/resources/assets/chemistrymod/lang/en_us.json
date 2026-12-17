@@ -1,3 +1,5 @@
 {
-	"block.chemistrymod.beaker": "Beaker"
+	"block.chemistrymod.beaker": "Beaker",
+	"item.chemistrymod.test_tube": "Test Tube",
+	"itemGroup.chemistrymod.creative_mode_tab": "Chemistry Mod"
 }
