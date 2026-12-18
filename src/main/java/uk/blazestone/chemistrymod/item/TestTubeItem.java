@@ -1,19 +1,25 @@
 package uk.blazestone.chemistrymod.item;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import org.jetbrains.annotations.NotNull;
+import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
-import uk.blazestone.chemistrymod.element.Element;
-import uk.blazestone.chemistrymod.item.component.ElementComponent;
+import uk.blazestone.chemistrymod.chemical.Compound;
+import uk.blazestone.chemistrymod.chemical.Mixture;
+import uk.blazestone.chemistrymod.item.component.MixtureComponent;
 import uk.blazestone.chemistrymod.registry.ChemistryModDataComponents;
+import uk.blazestone.chemistrymod.registry.ChemistryModItems;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.List;
@@ -26,58 +32,63 @@ public class TestTubeItem extends Item {
 
 	@Override
 	public void appendHoverText(ItemStack itemStack, TooltipContext tooltipContext, List<Component> components, TooltipFlag tooltipFlag) {
-		ElementComponent elementComponent = itemStack.get(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT);
-		if (elementComponent == null || elementComponent.volume() == 0.0f) {
+		MixtureComponent mixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+		if (mixtureComponent == null) {
 			return;
 		}
-		Holder<Element> element = elementComponent.element().orElse(null);
-		if (element == null) {
-			return;
+		for (Compound compound : mixtureComponent.mixture().compounds()) {
+			components.add(Component.literal(compound.getFormula()).withStyle(ChatFormatting.GRAY));
 		}
-		components.add(Component.literal(element.value().symbol()).withStyle(ChatFormatting.GRAY));
 	}
 
 	@Override
 	public @NotNull InteractionResult useOn(UseOnContext context) {
 		Player player = context.getPlayer();
-		if (player == null) {
+		if (!(player instanceof ServerPlayer)) {
 			return InteractionResult.PASS;
 		}
 		if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof BeakerBlockEntity beakerBlockEntity) {
 			ItemStack itemStack = context.getItemInHand();
-			ElementComponent blockElement = beakerBlockEntity.getElement();
-			ElementComponent itemElement = itemStack.get(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT);
-			if (itemElement == null) {
+			Mixture blockMixture = beakerBlockEntity.getMixture();
+			MixtureComponent itemMixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+			if (itemMixtureComponent == null) {
 				return InteractionResult.PASS;
 			}
-			if (player.isCrouching()) {
-				if (blockElement.volume() != 0 && blockElement.element().isPresent()) {
-					if (itemElement.volume() == 0 || itemElement.element().isEmpty()) {
-						float transferred = Math.min(0.01f, blockElement.volume());
-						beakerBlockEntity.setElement(new ElementComponent(blockElement.element(), blockElement.volume() - transferred));
-						itemStack.set(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT, new ElementComponent(blockElement.element(), itemElement.volume() + transferred));
-					}
-					else if (blockElement.element().get() == itemElement.element().get()) {
-						float transferred = Math.min(Math.min(0.01f, 0.1f - itemElement.volume()), blockElement.volume());
-						beakerBlockEntity.setElement(new ElementComponent(blockElement.element(), blockElement.volume() - transferred));
-						itemStack.set(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT, new ElementComponent(blockElement.element(), itemElement.volume() + transferred));
-					}
-				}
-			}
-			else if (itemElement.volume() > 0 && itemElement.element().isPresent()) {
-				if (blockElement.volume() == 0 || blockElement.element().isEmpty()) {
-					float transferred = Math.min(0.01f, itemElement.volume());
-					beakerBlockEntity.setElement(new ElementComponent(itemElement.element(), transferred));
-					itemStack.set(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT, new ElementComponent(itemElement.element(), itemElement.volume() - transferred));
-				}
-				else if (blockElement.element().get() == itemElement.element().get()) {
-					float transferred = Math.min(Math.min(0.01f, 0.15625f - blockElement.volume()), itemElement.volume());
-					beakerBlockEntity.setElement(new ElementComponent(itemElement.element(), blockElement.volume() + transferred));
-					itemStack.set(ChemistryModDataComponents.ELEMENT_DATA_COMPONENT, new ElementComponent(itemElement.element(), itemElement.volume() - transferred));
-				}
-			}
+			Mixture itemMixture = itemMixtureComponent.mixture();
+			float transferVolume = player.isCrouching() ? -0.01f : 0.01f;
+			transferVolume = blockMixture.getMaxTransfer(0.15625f, transferVolume);
+			transferVolume = -itemMixture.getMaxTransfer(0.1f, -transferVolume);
+			beakerBlockEntity.setMixture(blockMixture.withTransfer(itemMixture, transferVolume));
+			itemStack.set(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT, new MixtureComponent(itemMixture.withTransfer(blockMixture, -transferVolume)));
 			return InteractionResult.CONSUME;
 		}
 		return InteractionResult.PASS;
+	}
+
+	public static void registerItemRenderProperties() {
+		ItemProperties.register(ChemistryModItems.TEST_TUBE_ITEM.get(), ResourceLocation.fromNamespaceAndPath(ChemistryMod.MODID, "fill_level"), (itemStack, level, entity, seed) -> {
+			MixtureComponent mixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+			if (mixtureComponent == null) {
+				return 0.0f;
+			}
+			return Math.round(mixtureComponent.mixture().getVolume() / 0.1f * 11.0f);
+		});
+	}
+
+	public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
+		event.register((itemStack, index) -> {
+			if (index == 0) {
+				MixtureComponent mixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+				if (mixtureComponent != null) {
+					int colour = 0;
+					for (Compound compound : mixtureComponent.mixture().compounds()) {
+						colour ^= compound.elements().hashCode();
+					}
+					return colour;
+				}
+				return 0x00FFFFFF;
+			}
+			return 0xFFFFFFFF;
+		}, ChemistryModItems.TEST_TUBE_ITEM);
 	}
 }

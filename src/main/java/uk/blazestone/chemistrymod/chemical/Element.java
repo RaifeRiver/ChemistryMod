@@ -1,4 +1,4 @@
-package uk.blazestone.chemistrymod.element;
+package uk.blazestone.chemistrymod.chemical;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;

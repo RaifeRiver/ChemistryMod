@@ -11,7 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import uk.blazestone.chemistrymod.ChemistryMod;
-import uk.blazestone.chemistrymod.element.Element;
+import uk.blazestone.chemistrymod.chemical.Element;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
 @SuppressWarnings("unused")
