@@ -1,0 +1,81 @@
+{
+  "parent": "minecraft:item/generated",
+  "overrides": [
+    {
+      "model": "chemistrymod:item/test_tube_1",
+      "predicate": {
+        "chemistrymod:fill_level": 1.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_2",
+      "predicate": {
+        "chemistrymod:fill_level": 2.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_3",
+      "predicate": {
+        "chemistrymod:fill_level": 3.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_4",
+      "predicate": {
+        "chemistrymod:fill_level": 4.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_5",
+      "predicate": {
+        "chemistrymod:fill_level": 5.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_6",
+      "predicate": {
+        "chemistrymod:fill_level": 6.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_7",
+      "predicate": {
+        "chemistrymod:fill_level": 7.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_8",
+      "predicate": {
+        "chemistrymod:fill_level": 8.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_9",
+      "predicate": {
+        "chemistrymod:fill_level": 9.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_10",
+      "predicate": {
+        "chemistrymod:fill_level": 10.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_11",
+      "predicate": {
+        "chemistrymod:fill_level": 11.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/test_tube_12",
+      "predicate": {
+        "chemistrymod:fill_level": 12.0
+      }
+    }
+  ],
+  "textures": {
+    "layer0": "chemistrymod:item/test_tube_0",
+    "layer1": "chemistrymod:item/test_tube"
+  }
+}
