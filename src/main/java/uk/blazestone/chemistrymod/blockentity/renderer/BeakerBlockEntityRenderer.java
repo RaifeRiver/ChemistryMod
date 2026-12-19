@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
-import uk.blazestone.chemistrymod.chemical.Compound;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 
 public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBlockEntity> {
@@ -34,10 +33,7 @@ public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBloc
 		if (volume == 0.0f) {
 			return;
 		}
-		int colour = 0;
-		for (Compound compound : mixture.compounds()) {
-			colour ^= compound.atoms().hashCode();
-		}
+		int colour = mixture.getRGBColour();
 		poseStack.pushPose();
 		poseStack.translate(4.0f / 16.0f, 1.0f / 16.0f, 4.0f / 16.0f);
 		poseStack.scale(1f, volume / 0.15625f, 1f);

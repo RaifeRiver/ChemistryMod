@@ -80,11 +80,7 @@ public class TestTubeItem extends Item {
 			if (index == 0) {
 				MixtureComponent mixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
 				if (mixtureComponent != null) {
-					int colour = 0;
-					for (Compound compound : mixtureComponent.mixture().compounds()) {
-						colour ^= compound.atoms().hashCode();
-					}
-					return colour;
+					return mixtureComponent.mixture().getRGBColour();
 				}
 				return 0x00FFFFFF;
 			}

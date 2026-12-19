@@ -57,6 +57,49 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		return heatCapacity;
 	}
 
+	private static float gaussian(float x, float mu, float sigma1, float sigma2) {
+		float t = (x - mu) / (x < mu ? sigma1 : sigma2);
+		return (float) Math.exp(-0.5f * t * t);
+	}
+
+	public int getRGBColour() {
+		float[] absorbedWavelengths = new float[compounds.size()];
+		float[] intensities = new float[compounds.size()];
+		for (int i = 0; i < compounds.size(); i++) {
+			Compound compound = compounds.get(i);
+			absorbedWavelengths[i] = compound.getAbsorbedWavelength();
+			intensities[i] = compound.getIntensity();
+		}
+		float x = 0.0f;
+		float y = 0.0f;
+		float z = 0.0f;
+		float whiteY = 0.0f;
+		for (int lambda = 380; lambda <= 750; lambda += 5) {
+			float absorbance = 0.0f;
+			for (int i = 0; i < compounds.size(); i++) {
+				float difference = lambda - absorbedWavelengths[i];
+				absorbance = absorbance + intensities[i] * (float) Math.exp(difference * difference / -1800.0f);
+			}
+			float transmittance = (float) Math.pow(10.0f, -absorbance);
+			x += transmittance * (1.056f * gaussian(lambda, 599.8f, 37.9f, 31.0f) + 0.362f * gaussian(lambda, 442.0f, 16.0f, 26.7f) - 0.065f * gaussian(lambda, 501.1f, 20.4f, 26.2f));
+			float y2 = 0.821f * gaussian(lambda, 568.8f, 46.9f, 40.5f) + 0.286f * gaussian(lambda, 530.9f, 16.3f, 31.1f);
+			y += transmittance * y2;
+			z += transmittance * (0.217f * gaussian(lambda, 437.0f, 11.8f, 36.0f) + 0.681f * gaussian(lambda, 459.0f, 26.0f, 13.8f));
+			whiteY += y2;
+		}
+		x /= whiteY;
+		y /= whiteY;
+		z /= whiteY;
+		float r = 3.2406f * x - 1.5372f * y - 0.4986f * z;
+		float g = -0.9689f * x + 1.8758f * y + 0.0415f * z;
+		float b = 0.0557f * x - 0.204f * y + 1.057f * z;
+		int ri = Math.round(r * 255.0f);
+		int gi = Math.round(g * 255.0f);
+		int bi = Math.round(b * 255.0f);
+		int ai = Math.round((1.0f - y) * 255.0f);
+		return ai << 24 | ri << 16 | gi << 8 | bi;
+	}
+
 	public Mixture withTransfer(Mixture other, float transfer) {
 		if (transfer == 0.0f) {
 			return this;

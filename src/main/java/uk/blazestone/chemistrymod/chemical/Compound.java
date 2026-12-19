@@ -136,6 +136,64 @@ public record Compound(HolderSet<Element> atoms, Bond[] bonds, float moles) {
 		return reactiveSites;
 	}
 
+	public int getConjugatedBonds() {
+		boolean[] piAtoms = new boolean[atoms.size()];
+		for (Bond bond : bonds) {
+			if (bond.count() > 1) {
+				piAtoms[bond.a()] = true;
+				piAtoms[bond.b()] = true;
+			}
+		}
+		boolean[] visited = new boolean[atoms.size()];
+		float maxN = 0.0f;
+		for (int i = 0; i < atoms.size(); i++){
+			if (visited[i] || !piAtoms[i]) {
+				continue;
+			}
+			visited[i] = true;
+			ArrayDeque<Integer> queue = new ArrayDeque<>();
+			queue.add(i);
+			Set<Bond> connectedBonds = new HashSet<>();
+			while (!queue.isEmpty()) {
+				int index = queue.removeFirst();
+				for (Bond bond : bonds) {
+					if (bond.a() == index || bond.b() == index) {
+						int index2 = bond.a() == index ? bond.b() : bond.a();
+						if (piAtoms[index2]) {
+							if (bond.count() > 1) {
+								connectedBonds.add(bond);
+								if (!visited[index2]) {
+									queue.add(index2);
+									visited[index2] = true;
+								}
+							}
+						}
+					}
+				}
+			}
+			float n = 0.0f;
+			for (Bond bond : connectedBonds) {
+				n += bond.count();
+			}
+			if (n > maxN) {
+				maxN = n;
+			}
+		}
+		return Math.round(maxN);
+	}
+
+	public float getAbsorbedWavelength() {
+		int conjugatedBonds = getConjugatedBonds();
+		if (conjugatedBonds == 0) {
+			return 160.0f;
+		}
+		return 580.0f - 405.0f * (float) Math.exp(-0.11f * (conjugatedBonds - 1));
+	}
+
+	public float getIntensity() {
+		return 0.8f * getConjugatedBonds();
+	}
+
 	public static float getBondEnergy(Element a, Element b, int count) {
 		float electronegativityDifference = a.electronegativity() - b.electronegativity();
 		float countScale = 1.0f;
