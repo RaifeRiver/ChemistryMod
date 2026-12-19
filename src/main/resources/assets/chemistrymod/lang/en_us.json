@@ -1,5 +1,7 @@
 {
 	"block.chemistrymod.beaker": "Beaker",
 	"item.chemistrymod.test_tube": "Test Tube",
+	"item.chemistrymod.test_tube.contents": "%s Test Tube",
+	"item.chemistrymod.test_tube.empty": "Empty Test Tube",
 	"itemGroup.chemistrymod.creative_mode_tab": "Chemistry Mod"
 }

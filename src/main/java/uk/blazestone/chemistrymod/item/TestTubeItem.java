@@ -2,6 +2,7 @@ package uk.blazestone.chemistrymod.item;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
 import uk.blazestone.chemistrymod.chemical.Compound;
+import uk.blazestone.chemistrymod.chemical.Element;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.item.component.MixtureComponent;
 import uk.blazestone.chemistrymod.registry.ChemistryModDataComponents;
@@ -63,6 +65,36 @@ public class TestTubeItem extends Item {
 			return InteractionResult.CONSUME;
 		}
 		return InteractionResult.PASS;
+	}
+
+	@Override
+	public @NotNull Component getName(ItemStack itemStack) {
+		MixtureComponent itemMixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+		if (itemMixtureComponent == null) {
+			return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.empty");
+		}
+		Mixture itemMixture = itemMixtureComponent.mixture();
+		if (itemMixture.compounds().isEmpty()) {
+			return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.empty");
+		}
+		if (itemMixture.compounds().size() > 1) {
+			return super.getName(itemStack);
+		}
+		Compound compound = itemMixture.compounds().getFirst();
+		Element element = null;
+		for (Holder<Element> atom : compound.atoms()) {
+			if (element == null) {
+				element = atom.value();
+			}
+			else if (!atom.value().equals(element)) {
+				element = null;
+				break;
+			}
+		}
+		if (element == null) {
+			return super.getName(itemStack);
+		}
+		return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.contents", element.name());
 	}
 
 	public static void registerItemRenderProperties() {
