@@ -7,11 +7,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.ChemistryMod;
@@ -95,6 +97,17 @@ public class TestTubeItem extends Item {
 			return super.getName(itemStack);
 		}
 		return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.contents", element.name());
+	}
+
+	@Override
+	public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int slotId, boolean isSelected) {
+		if (level.isClientSide) {
+			return;
+		}
+		MixtureComponent mixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
+		if (mixtureComponent != null) {
+			itemStack.set(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT, new MixtureComponent(mixtureComponent.mixture().withUpdate(0.05f)));
+		}
 	}
 
 	public static void registerItemRenderProperties() {
