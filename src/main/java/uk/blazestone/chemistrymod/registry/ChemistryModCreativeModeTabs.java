@@ -11,6 +11,7 @@ import uk.blazestone.chemistrymod.chemical.Bond;
 import uk.blazestone.chemistrymod.chemical.Compound;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.item.component.MixtureComponent;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -24,7 +25,7 @@ public class ChemistryModCreativeModeTabs {
 		output.accept(ChemistryModItems.TEST_TUBE_ITEM.toStack());
 		displayParameters.holders().lookup(ChemistryModRegistries.ELEMENT_REGISTRY_KEY).ifPresent((registryLookup) -> registryLookup.listElements().forEachOrdered((element) -> {
 			ItemStack itemStack = ChemistryModItems.TEST_TUBE_ITEM.toStack();
-			MixtureComponent mixtureComponent = new MixtureComponent(new Mixture(List.of(new Compound(HolderSet.direct(element.getDelegate()), new Bond[0], 0.1f))));
+			MixtureComponent mixtureComponent = new MixtureComponent(new Mixture(List.of(new Compound(HolderSet.direct(element.getDelegate()), new Bond[0], 0.1f)), Temperature.celsiusToKelvin(20.0f)));
 			itemStack.set(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT.get(), mixtureComponent);
 			output.accept(itemStack);
 		}));

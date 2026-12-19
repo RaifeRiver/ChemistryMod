@@ -36,7 +36,7 @@ public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBloc
 		}
 		int colour = 0;
 		for (Compound compound : mixture.compounds()) {
-			colour ^= compound.elements().hashCode();
+			colour ^= compound.atoms().hashCode();
 		}
 		poseStack.pushPose();
 		poseStack.translate(4.0f / 16.0f, 1.0f / 16.0f, 4.0f / 16.0f);

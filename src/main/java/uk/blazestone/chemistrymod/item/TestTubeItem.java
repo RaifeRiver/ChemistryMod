@@ -82,7 +82,7 @@ public class TestTubeItem extends Item {
 				if (mixtureComponent != null) {
 					int colour = 0;
 					for (Compound compound : mixtureComponent.mixture().compounds()) {
-						colour ^= compound.elements().hashCode();
+						colour ^= compound.atoms().hashCode();
 					}
 					return colour;
 				}

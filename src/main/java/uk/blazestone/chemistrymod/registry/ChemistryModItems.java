@@ -8,6 +8,7 @@ import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.item.TestTubeItem;
 import uk.blazestone.chemistrymod.item.component.MixtureComponent;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import java.util.ArrayList;
 
@@ -17,5 +18,5 @@ public class ChemistryModItems {
 
 	public static final DeferredItem<BlockItem> BEAKER_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("beaker", ChemistryModBlocks.BEAKER_BLOCK);
 
-	public static final DeferredItem<TestTubeItem> TEST_TUBE_ITEM = ITEMS.register("test_tube", () -> new TestTubeItem(new Item.Properties().component(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT.get(), new MixtureComponent(new Mixture(new ArrayList<>()))).stacksTo(1)));
+	public static final DeferredItem<TestTubeItem> TEST_TUBE_ITEM = ITEMS.register("test_tube", () -> new TestTubeItem(new Item.Properties().component(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT.get(), new MixtureComponent(new Mixture(new ArrayList<>(), Temperature.celsiusToKelvin(20.0f)))).stacksTo(1)));
 }

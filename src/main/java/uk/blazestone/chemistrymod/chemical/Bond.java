@@ -19,4 +19,12 @@ public record Bond(int a, int b, int count) {
 			ByteBufCodecs.INT, Bond::count,
 			Bond::new
 	);
+
+	@Override
+	public boolean equals(Object other) {
+		if (other instanceof Bond(int a2, int b2, int count2)) {
+			return count == count2 && (a == a2 ? b == b2 : (a == b2 && b == a2));
+		}
+		return false;
+	}
 }

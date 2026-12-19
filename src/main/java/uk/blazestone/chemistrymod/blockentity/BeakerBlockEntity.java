@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.registry.ChemistryModBlockEntityTypes;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.ArrayList;
@@ -25,7 +27,7 @@ public class BeakerBlockEntity extends BlockEntity {
 	public BeakerBlockEntity(BlockPos pos, BlockState blockState) {
 		super(ChemistryModBlockEntityTypes.BEAKER_BLOCK_ENTITY_TYPE.get(), pos, blockState);
 
-		mMixture = new Mixture(new ArrayList<>());
+		mMixture = new Mixture(new ArrayList<>(), Temperature.celsiusToKelvin(20.0f));
 	}
 
 	public Mixture getMixture() {
@@ -64,5 +66,10 @@ public class BeakerBlockEntity extends BlockEntity {
 		if (level != null && !level.isClientSide()) {
 			level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 		}
+	}
+
+	@SuppressWarnings("unused")
+	public static void tick(Level level, BlockPos pos, BlockState state, BeakerBlockEntity blockEntity) {
+		blockEntity.setMixture(blockEntity.getMixture().withUpdate(0.05f));
 	}
 }

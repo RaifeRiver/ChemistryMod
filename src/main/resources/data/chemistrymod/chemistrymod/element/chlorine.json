@@ -2,5 +2,9 @@
 	"name": "Chlorine",
 	"symbol": "Cl",
 	"proton_number": 17,
-	"mass_number": 35.453
+	"mass_number": 35.453,
+	"heat_capacity": 21.838,
+	"electronegativity": 3.16,
+	"valency": 1,
+	"bond_energy": 242.602
 }
