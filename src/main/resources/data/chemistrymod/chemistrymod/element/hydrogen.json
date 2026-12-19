@@ -1,0 +1,10 @@
+{
+	"name": "Hydrogen",
+	"symbol": "H",
+	"proton_number": 1,
+	"mass_number": 1,
+	"heat_capacity": 20.786,
+	"electronegativity": 2.2,
+	"valency": 1,
+	"bond_energy": 435.996
+}

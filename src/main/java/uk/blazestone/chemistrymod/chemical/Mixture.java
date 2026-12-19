@@ -280,7 +280,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 			}
 		}
 		if (aIndex == bIndex) {
-			if (a.moles() == reactedMoles * 2.0f) {
+			if (Math.abs(a.moles() - reactedMoles * 2.0f) < 0.000000001f) {
 				compounds.remove(a);
 			}
 			else {
@@ -288,13 +288,13 @@ public record Mixture(List<Compound> compounds, float temperature) {
 			}
 		}
 		else {
-			if (a.moles() == reactedMoles) {
+			if (Math.abs(a.moles() - reactedMoles) < 0.000000001f) {
 				compounds.remove(a);
 			}
 			else {
 				compounds.set(compounds.indexOf(a), a.withMoleChange(-reactedMoles));
 			}
-			if (b.moles() == reactedMoles) {
+			if (Math.abs(b.moles() - reactedMoles) < 0.000000001f) {
 				compounds.remove(b);
 			}
 			else {
