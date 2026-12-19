@@ -301,7 +301,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 				compounds.set(compounds.indexOf(b), b.withMoleChange(-reactedMoles));
 			}
 		}
-		for(Compound product : products) {
+		for (Compound product : products) {
 			boolean found = false;
 			ListIterator<Compound> compoundIterator = compounds.listIterator();
 			while(compoundIterator.hasNext()) {
