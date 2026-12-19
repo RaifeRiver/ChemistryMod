@@ -224,7 +224,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		bonds.add(new Bond(bestAReactiveSite.atom(), bestBReactiveSite.atom() + bOffset, bestBondCount));
 		boolean[] visited = new boolean[atoms.size()];
 		ArrayList<Compound> products = new ArrayList<>();
-		float reactedMoles = Math.min(maxReactedMoles, Math.min(a.moles(), b.moles()));
+		float reactedMoles = Math.min(maxReactedMoles, aIndex == bIndex ? a.moles() / 2.0f : Math.min(a.moles(), b.moles()));
 		for (int i = 0; i < atoms.size(); i++) {
 			if (!visited[i]) {
 				visited[i] = true;
@@ -279,17 +279,27 @@ public record Mixture(List<Compound> compounds, float temperature) {
 				}
 			}
 		}
-		if (a.moles() == reactedMoles) {
-			compounds.remove(a);
+		if (aIndex == bIndex) {
+			if (a.moles() == reactedMoles * 2.0f) {
+				compounds.remove(a);
+			}
+			else {
+				compounds.set(compounds.indexOf(a), a.withMoleChange(reactedMoles * -2.0f));
+			}
 		}
 		else {
-			compounds.set(compounds.indexOf(a), a.withMoleChange(-reactedMoles));
-		}
-		if (b.moles() == reactedMoles) {
-			compounds.remove(b);
-		}
-		else {
-			compounds.set(compounds.indexOf(b), b.withMoleChange(-reactedMoles));
+			if (a.moles() == reactedMoles) {
+				compounds.remove(a);
+			}
+			else {
+				compounds.set(compounds.indexOf(a), a.withMoleChange(-reactedMoles));
+			}
+			if (b.moles() == reactedMoles) {
+				compounds.remove(b);
+			}
+			else {
+				compounds.set(compounds.indexOf(b), b.withMoleChange(-reactedMoles));
+			}
 		}
 		for(Compound product : products) {
 			boolean found = false;
@@ -309,15 +319,9 @@ public record Mixture(List<Compound> compounds, float temperature) {
 	}
 
 	public Mixture withUpdate(float deltaTime) {
-		if (compounds.size() < 2) {
-			return this;
-		}
 		List<Compound> newCompounds = new ArrayList<>(compounds);
 		for (int aIndex = 0; aIndex < newCompounds.size(); aIndex++) {
 			for (int bIndex = 0; bIndex < newCompounds.size(); bIndex++) {
-				if (aIndex == bIndex) {
-					continue;
-				}
 				float thermalEnergy = 0.0f;
 				for (Compound compound : newCompounds) {
 					thermalEnergy += compound.getHeatCapacity() * compound.moles() * temperature / 1000.0f;
