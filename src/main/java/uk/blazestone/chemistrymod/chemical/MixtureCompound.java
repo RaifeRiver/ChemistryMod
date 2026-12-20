@@ -190,16 +190,4 @@ public record MixtureCompound(Compound compound, float moles) {
 	public float getIntensity() {
 		return 0.8f * getConjugatedBonds();
 	}
-
-	public static float getBondEnergy(Element a, Element b, int count) {
-		float electronegativityDifference = a.electronegativity() - b.electronegativity();
-		float countScale = 1.0f;
-		if (count == 2) {
-			countScale = 1.75f;
-		}
-		else if (count == 3) {
-			countScale = 2.4f;
-		}
-		return ((a.bondEnergy() + b.bondEnergy()) / 2.0f + 96.48f * electronegativityDifference * electronegativityDifference) * countScale;
-	}
 }

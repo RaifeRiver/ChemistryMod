@@ -186,15 +186,15 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 				}
 				float aBrokenEnergy = 0.0f;
 				if (aSite.brokenBond() != -1) {
-					aBrokenEnergy = MixtureCompound.getBondEnergy(aElement, Element.getElement(a.atoms()[aSite.atom2()]), bondCount);
+					aBrokenEnergy = BondType.getBondType(aElement.symbol(), Element.getElement(a.atoms()[aSite.atom2()]).symbol(), bondCount).bondEnergy();
 				}
 				float bBrokenEnergy = 0.0f;
 				if (bSite.brokenBond() != -1) {
-					bBrokenEnergy = MixtureCompound.getBondEnergy(bElement, Element.getElement(b.atoms()[bSite.atom2()]), bondCount);
+					bBrokenEnergy = BondType.getBondType(bElement.symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount).bondEnergy();
 				}
-				float formedEnergy = MixtureCompound.getBondEnergy(aElement, bElement, bondCount);
+				float formedEnergy = BondType.getBondType(aElement.symbol(), bElement.symbol(), bondCount).bondEnergy();
 				if (aSite.atom2() != -1 && bSite.atom2() != -1) {
-					formedEnergy += MixtureCompound.getBondEnergy(Element.getElement(a.atoms()[aSite.atom2()]), Element.getElement(b.atoms()[bSite.atom2()]), bondCount);
+					formedEnergy += BondType.getBondType(Element.getElement(a.atoms()[aSite.atom2()]).symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount).bondEnergy();
 				}
 				float bondEnergy = aBrokenEnergy + bBrokenEnergy - formedEnergy;
 				float activationEnergy = Math.max(40.0f + 0.5f * bondEnergy, 0.0f);

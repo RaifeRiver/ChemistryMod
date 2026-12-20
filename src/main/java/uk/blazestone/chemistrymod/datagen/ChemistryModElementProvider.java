@@ -70,8 +70,7 @@ public class ChemistryModElementProvider extends JsonCodecProvider<Element> {
 				int outerElectrons = shells.get(shells.size() - 1).getAsInt();
 				valency = outerElectrons < 5 ? outerElectrons : Math.max(0, 8 - outerElectrons);
 			}
-			float bondEnergy = 0.0f; // TODO
-			unconditional(ResourceLocation.fromNamespaceAndPath(ChemistryMod.MODID, slug), new Element(name, symbol, protonNumber, massNumber, heatCapacity, electronegativity, valency, bondEnergy));
+			unconditional(ResourceLocation.fromNamespaceAndPath(ChemistryMod.MODID, slug), new Element(name, symbol, protonNumber, massNumber, heatCapacity, electronegativity, valency));
 		}
 		client.close();
 		ChemistryMod.LOGGER.info("Finished generating elements");

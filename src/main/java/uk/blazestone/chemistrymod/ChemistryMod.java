@@ -11,6 +11,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.slf4j.Logger;
+import uk.blazestone.chemistrymod.datagen.ChemistryModBondTypeProvider;
 import uk.blazestone.chemistrymod.datagen.ChemistryModElementProvider;
 import uk.blazestone.chemistrymod.registry.*;
 
@@ -38,6 +39,7 @@ public class ChemistryMod {
 		CompletableFuture<HolderLookup.Provider> lookupProvider = event.getLookupProvider();
 		ExistingFileHelper existingFileHelper = event.getExistingFileHelper();
 
+		generator.addProvider(true, new ChemistryModBondTypeProvider(output, lookupProvider, existingFileHelper));
 		generator.addProvider(true, new ChemistryModElementProvider(output, lookupProvider, existingFileHelper));
 	}
 }
