@@ -30,33 +30,39 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
-public record Compound(Integer[] atoms, Bond[] bonds, String name) {
+public record Compound(Integer[] atoms, Bond[] bonds, String name, float absorption) {
 	public static final Codec<Compound> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
 			Codec.INT.listOf().xmap((list) -> list.toArray(Integer[]::new), Arrays::asList).fieldOf("atoms").forGetter(Compound::atoms),
 			Bond.CODEC.listOf().xmap((list) -> list.toArray(Bond[]::new), Arrays::asList).fieldOf("bonds").forGetter(Compound::bonds),
-			Codec.STRING.fieldOf("name").forGetter(Compound::name)
+			Codec.STRING.fieldOf("name").forGetter(Compound::name),
+			Codec.FLOAT.fieldOf("absorption").forGetter(Compound::absorption)
 	).apply(instance, Compound::new));
 
 	public static final StreamCodec<ByteBuf, Compound> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.INT.apply(ByteBufCodecs.list()).map((list) -> list.toArray(Integer[]::new), Arrays::asList), Compound::atoms,
 			Bond.STREAM_CODEC.apply(ByteBufCodecs.list()).map((list) -> list.toArray(Bond[]::new), Arrays::asList), Compound::bonds,
 			ByteBufCodecs.STRING_UTF8, Compound::name,
+			ByteBufCodecs.FLOAT, Compound::absorption,
 			Compound::new
 	);
 
 	private static final ConcurrentHashMap<String, Compound> COMPOUND_CACHE = new ConcurrentHashMap<>();
 	private static final BlockingQueue<String> REQUEST_QUEUE = new LinkedBlockingQueue<>();
+	public static final Pattern SPECTRA_WAVELENGTH_PATTERN = Pattern.compile("(\\d+) NM");
 	private static ExecutorService executorService;
 
 	@SubscribeEvent
 	public static void onCommonSetup(FMLCommonSetupEvent event) {
 		executorService = Executors.newSingleThreadExecutor();
 		executorService.submit(() -> {
-			try (HttpClient httpClient = HttpClient.newHttpClient()) {
+			try (HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
 				long lastRequestTime = 0;
 				while (!Thread.currentThread().isInterrupted()) {
 					try {
@@ -74,13 +80,9 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 						}
 						JsonObject responseObject = GsonHelper.parse(response.body());
 						JsonArray properties = responseObject.getAsJsonObject("PropertyTable").getAsJsonArray("Properties");
-						String name = "Unknown";
-						for (JsonElement property : properties) {
-							JsonObject propertyObject = property.getAsJsonObject();
-							if (propertyObject.has("Title")) {
-								name = propertyObject.getAsJsonPrimitive("Title").getAsString();
-							}
-						}
+						JsonObject propertyObject = properties.get(0).getAsJsonObject();
+						String name = propertyObject.getAsJsonPrimitive("Title").getAsString();
+						int cid = propertyObject.getAsJsonPrimitive("CID").getAsInt();
 						Graph graph = Graph.fromSmiles(smiles);
 						ArrayList<Integer> atoms = new ArrayList<>();
 						for (Atom atom : graph.atoms()) {
@@ -90,7 +92,24 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 						for (Edge edge : graph.edges()) {
 							bonds.add(new Bond(edge.either(), edge.other(edge.either()), edge.bond().order()));
 						}
-						Compound compound = new Compound(atoms.toArray(Integer[]::new), bonds.toArray(Bond[]::new), name);
+						HttpRequest spectraRequest = HttpRequest.newBuilder(URI.create("https://pubchem.ncbi.nlm.nih.gov/rest/pug_view/data/compound/" + cid + "/JSON?heading=UV+Spectra")).GET().build();
+						HttpResponse<String> spectraResponse = httpClient.send(spectraRequest, HttpResponse.BodyHandlers.ofString());
+						System.out.println(spectraRequest + " " + spectraResponse);
+						float absorption = 0.0f;
+						if (spectraResponse.statusCode() == 200) {
+							JsonObject spectraResponseObject = GsonHelper.parse(spectraResponse.body());
+							JsonObject recordObject = spectraResponseObject.getAsJsonObject("Record");
+							JsonArray sections = recordObject.getAsJsonArray("Section");
+							JsonObject section = sections.get(0).getAsJsonObject();
+							JsonObject sectionContents = section.getAsJsonArray("Section").get(0).getAsJsonObject();
+							JsonObject information = sectionContents.getAsJsonArray("Information").get(0).getAsJsonObject();
+							String value = information.getAsJsonObject("Value").getAsJsonArray("StringWithMarkup").get(0).getAsJsonObject().getAsJsonPrimitive("String").getAsString();
+							Matcher valueMatcher = SPECTRA_WAVELENGTH_PATTERN.matcher(value);
+							if (valueMatcher.find()) {
+								absorption = Float.parseFloat(valueMatcher.group(1));
+							}
+						}
+						Compound compound = new Compound(atoms.toArray(Integer[]::new), bonds.toArray(Bond[]::new), name, absorption);
 						COMPOUND_CACHE.put(smiles, compound);
 						DataResult<JsonElement> encoded = CODEC.encodeStart(JsonOps.INSTANCE, compound);
 						encoded.ifSuccess((json) -> {
@@ -108,9 +127,11 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 							}
 						});
 					}
-					catch (IOException ignored) {}
 					catch (InterruptedException e) {
 						Thread.currentThread().interrupt();
+					}
+					catch (Exception e) {
+						ChemistryMod.LOGGER.error("Error fetching and parsing compound data", e);
 					}
 				}
 			}
@@ -170,6 +191,6 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 	}
 
 	public static Compound fromElement(Element element) {
-		return new Compound(new Integer[] {element.protonNumber()}, new Bond[0], element.name());
+		return new Compound(new Integer[] {element.protonNumber()}, new Bond[0], element.name(), 0);
 	}
 }
