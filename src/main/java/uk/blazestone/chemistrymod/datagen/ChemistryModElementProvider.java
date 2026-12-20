@@ -1,6 +1,7 @@
 package uk.blazestone.chemistrymod.datagen;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
@@ -28,7 +29,7 @@ public class ChemistryModElementProvider extends JsonCodecProvider<Element> {
 	protected void gather() {
 		HttpClient client = HttpClient.newHttpClient();
 		ChemistryMod.LOGGER.info("Fetching element list...");
-		HttpRequest request = HttpRequest.newBuilder(URI.create("https://periodicbubbles.com/api/elements.json")).GET().build();
+		HttpRequest request = HttpRequest.newBuilder(URI.create("https://raw.githubusercontent.com/Bowserinator/Periodic-Table-JSON/refs/heads/master/PeriodicTableJSON.json")).GET().build();
 		HttpResponse<String> response;
 		try {
 			response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -39,38 +40,26 @@ public class ChemistryModElementProvider extends JsonCodecProvider<Element> {
 		ChemistryMod.LOGGER.info("Parsing element list...");
 		JsonObject elementsJson = GsonHelper.parse(response.body());
 		JsonArray elements = elementsJson.getAsJsonArray("elements");
-		int elementCount = elementsJson.getAsJsonPrimitive("count").getAsInt();
-		ChemistryMod.LOGGER.info("Found {} elements", elementCount);
-		for (int i = 0; i < elementCount; i++) {
-			JsonObject elementOverview = elements.get(i).getAsJsonObject();
-			String name = elementOverview.getAsJsonPrimitive("name").getAsString();
-			ChemistryMod.LOGGER.debug("Fetching element {}", name.toLowerCase());
-			String api = elementOverview.getAsJsonPrimitive("api").getAsString();
-			HttpRequest elementRequest = HttpRequest.newBuilder(URI.create(api)).GET().build();
-			HttpResponse<String> elementResponse;
-			try {
-				elementResponse = client.send(elementRequest, HttpResponse.BodyHandlers.ofString());
-			}
-			catch (IOException | InterruptedException e) {
-				throw new RuntimeException("Failed to fetch element", e);
-			}
-			JsonObject element = GsonHelper.parse(elementResponse.body());
-			String slug = element.getAsJsonPrimitive("slug").getAsString();
-			String symbol = element.getAsJsonPrimitive("symbol").getAsString();
-			int protonNumber = element.getAsJsonPrimitive("number").getAsInt();
-			float massNumber = element.getAsJsonPrimitive("atomic_mass").getAsFloat();
-			float heatCapacity = element.get("molar_heat").isJsonNull() ? 0 : element.getAsJsonPrimitive("molar_heat").getAsFloat();
-			float electronegativity = element.get("electronegativity_pauling").isJsonNull() ? 0 : element.getAsJsonPrimitive("electronegativity_pauling").getAsFloat();
+		ChemistryMod.LOGGER.info("Found {} elements", elements.size());
+		for (JsonElement elementElement : elements) {
+			JsonObject elementObject = elementElement.getAsJsonObject();
+			String name = elementObject.getAsJsonPrimitive("name").getAsString();
+			ChemistryMod.LOGGER.debug("Found element {}", name.toLowerCase());
+			String symbol = elementObject.getAsJsonPrimitive("symbol").getAsString();
+			int protonNumber = elementObject.getAsJsonPrimitive("number").getAsInt();
+			float massNumber = elementObject.getAsJsonPrimitive("atomic_mass").getAsFloat();
+			float heatCapacity = elementObject.get("molar_heat").isJsonNull() ? 0 : elementObject.getAsJsonPrimitive("molar_heat").getAsFloat();
+			float electronegativity = elementObject.get("electronegativity_pauling").isJsonNull() ? 0 : elementObject.getAsJsonPrimitive("electronegativity_pauling").getAsFloat();
 			int valency;
-			if (slug.equals("helium")) {
+			if (protonNumber == 2) {
 				valency = 0;
 			}
 			else {
-				JsonArray shells = element.getAsJsonArray("shells");
+				JsonArray shells = elementObject.getAsJsonArray("shells");
 				int outerElectrons = shells.get(shells.size() - 1).getAsInt();
 				valency = outerElectrons < 5 ? outerElectrons : Math.max(0, 8 - outerElectrons);
 			}
-			unconditional(ResourceLocation.fromNamespaceAndPath(ChemistryMod.MODID, slug), new Element(name, symbol, protonNumber, massNumber, heatCapacity, electronegativity, valency));
+			unconditional(ResourceLocation.fromNamespaceAndPath(ChemistryMod.MODID, name.toLowerCase()), new Element(name, symbol, protonNumber, massNumber, heatCapacity, electronegativity, valency));
 		}
 		client.close();
 		ChemistryMod.LOGGER.info("Finished generating elements");
