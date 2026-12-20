@@ -15,7 +15,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.registry.ChemistryModBlockEntityTypes;
-import uk.blazestone.chemistrymod.util.Temperature;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.ArrayList;
@@ -27,7 +26,7 @@ public class BeakerBlockEntity extends BlockEntity {
 	public BeakerBlockEntity(BlockPos pos, BlockState blockState) {
 		super(ChemistryModBlockEntityTypes.BEAKER_BLOCK_ENTITY_TYPE.get(), pos, blockState);
 
-		mMixture = new Mixture(new ArrayList<>(), Temperature.celsiusToKelvin(20.0f));
+		mMixture = new Mixture(new ArrayList<>(), 0.0f);
 	}
 
 	public Mixture getMixture() {

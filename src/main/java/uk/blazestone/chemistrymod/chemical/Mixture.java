@@ -8,15 +8,15 @@ import net.minecraft.network.codec.StreamCodec;
 
 import java.util.*;
 
-public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature) {
+public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnergy) {
 	public static final Codec<Mixture> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
 			MixtureCompound.CODEC.listOf().fieldOf("compounds").forGetter(Mixture::mixtureCompounds),
-			Codec.FLOAT.fieldOf("temperature").forGetter(Mixture::temperature)
+			Codec.FLOAT.fieldOf("thermal_energy").forGetter(Mixture::thermalEnergy)
 	).apply(instance, Mixture::new));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, Mixture> STREAM_CODEC = StreamCodec.composite(
 			MixtureCompound.STREAM_CODEC.apply(ByteBufCodecs.list()), Mixture::mixtureCompounds,
-			ByteBufCodecs.FLOAT, Mixture::temperature,
+			ByteBufCodecs.FLOAT, Mixture::thermalEnergy,
 			Mixture::new
 	);
 
@@ -31,7 +31,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 	public float getVolume() {
 		float volume = 0.0f;
 		for (MixtureCompound mixtureCompound : mixtureCompounds) {
-			volume += mixtureCompound.getVolume(temperature);
+			volume += mixtureCompound.getVolume(thermalEnergy);
 		}
 		return volume;
 	}
@@ -98,27 +98,34 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 		return ai << 24 | ri << 16 | gi << 8 | bi;
 	}
 
+	public float getTemperature() {
+		return thermalEnergy / (getHeatCapacity() * getMass());
+	}
+
+	public Mixture withThermalEnergy(float thermalEnergy) {
+		return new Mixture(mixtureCompounds, thermalEnergy);
+	}
+
 	public Mixture withTransfer(Mixture other, float transfer) {
 		if (transfer == 0.0f) {
 			return this;
 		}
 		List<MixtureCompound> newMixtureCompounds;
-		float newTemperature = temperature;
+		float newThermalEnergy;
 		if (transfer < 0.0f) {
 			newMixtureCompounds = new ArrayList<>();
 			float volume = getVolume();
 			for (MixtureCompound mixtureCompound : mixtureCompounds) {
-				float compoundVolume = mixtureCompound.getVolume(temperature);
+				float compoundVolume = mixtureCompound.getVolume(getTemperature());
 				float volumeFraction = compoundVolume / volume;
 				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * volumeFraction * -transfer));
 			}
+			newThermalEnergy = thermalEnergy + thermalEnergy * transfer * getMass();
 		}
 		else {
 			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
 			float volume = other.getVolume();
-			float heatCapacity = getMass() * getHeatCapacity();
-			float transferHeatCapacity = transfer * other.getHeatCapacity();
-			newTemperature = (heatCapacity * temperature + transferHeatCapacity * other.temperature) / (heatCapacity + transferHeatCapacity);
+			newThermalEnergy = thermalEnergy + other.thermalEnergy * transfer * other.getMass();
 			for (MixtureCompound mixtureCompound : other.mixtureCompounds) {
 				boolean found = false;
 				ListIterator<MixtureCompound> iterator = newMixtureCompounds.listIterator();
@@ -135,7 +142,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 				}
 			}
 		}
-		return new Mixture(newMixtureCompounds, newTemperature);
+		return new Mixture(newMixtureCompounds, newThermalEnergy);
 	}
 
 	public float getTotalMoles() {
@@ -146,7 +153,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 		return moles;
 	}
 
-	private void attemptReaction(List<MixtureCompound> mixtureCompounds, int aIndex, int bIndex, float thermalEnergy, float maxReactedMoles) {
+	private float attemptReaction(List<MixtureCompound> mixtureCompounds, int aIndex, int bIndex, float thermalEnergy, float maxReactedMoles) {
 		MixtureCompound a = mixtureCompounds.get(aIndex);
 		MixtureCompound b = mixtureCompounds.get(bIndex);
 		ArrayList<ReactiveSite> aReactiveSites = a.getReactiveSites();
@@ -197,7 +204,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 			}
 		}
 		if (bestAReactiveSite == null || bestBReactiveSite == null) {
-			return;
+			return 0.0f;
 		}
 		ArrayList<Integer> atoms = new ArrayList<>(Arrays.asList(a.atoms()));
 		int bOffset = atoms.size();
@@ -313,26 +320,28 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 				mixtureCompounds.add(product);
 			}
 		}
+		return energyChange;
 	}
 
 	public Mixture withUpdate(float deltaTime) {
 		List<MixtureCompound> newMixtureCompounds = new ArrayList<>(mixtureCompounds);
+		float newThermalEnergy = thermalEnergy;
 		for (int aIndex = 0; aIndex < newMixtureCompounds.size(); aIndex++) {
 			for (int bIndex = 0; bIndex < newMixtureCompounds.size(); bIndex++) {
 				float thermalEnergy = 0.0f;
 				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
-					thermalEnergy += mixtureCompound.getHeatCapacity() * mixtureCompound.moles() * temperature / 1000.0f;
+					thermalEnergy += mixtureCompound.getHeatCapacity() * mixtureCompound.moles() * newThermalEnergy / 1000.0f;
 				}
 				float moles = 0.0f;
 				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
 					moles += mixtureCompound.moles();
 				}
-				attemptReaction(newMixtureCompounds, aIndex, bIndex, thermalEnergy, moles * deltaTime);
+				newThermalEnergy += attemptReaction(newMixtureCompounds, aIndex, bIndex, thermalEnergy, moles * deltaTime);
 				if (aIndex >= newMixtureCompounds.size()) {
 					break;
 				}
 			}
 		}
-		return new Mixture(newMixtureCompounds, temperature);
+		return new Mixture(newMixtureCompounds, newThermalEnergy);
 	}
 }

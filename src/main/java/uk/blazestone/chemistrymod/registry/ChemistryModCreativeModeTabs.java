@@ -22,7 +22,8 @@ public class ChemistryModCreativeModeTabs {
 		output.accept(ChemistryModItems.TEST_TUBE_ITEM.toStack());
 		Element.forEachElement((element) -> {
 			ItemStack itemStack = ChemistryModItems.TEST_TUBE_ITEM.toStack();
-			MixtureComponent mixtureComponent = new MixtureComponent(new Mixture(List.of(new MixtureCompound(Compound.fromElement(element), 0.1f)), Temperature.celsiusToKelvin(20.0f)));
+			Mixture mixture = new Mixture(List.of(new MixtureCompound(Compound.fromElement(element), 0.1f)), 0.0f);
+			MixtureComponent mixtureComponent = new MixtureComponent(mixture.withThermalEnergy(Temperature.celsiusToKelvin(20.0f) * mixture.getHeatCapacity() * mixture.getMass()));
 			itemStack.set(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT.get(), mixtureComponent);
 			output.accept(itemStack);
 		});
