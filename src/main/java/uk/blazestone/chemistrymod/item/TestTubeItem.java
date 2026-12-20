@@ -2,7 +2,6 @@ package uk.blazestone.chemistrymod.item;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,8 +17,7 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
-import uk.blazestone.chemistrymod.chemical.Compound;
-import uk.blazestone.chemistrymod.chemical.Element;
+import uk.blazestone.chemistrymod.chemical.MixtureCompound;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.item.component.MixtureComponent;
 import uk.blazestone.chemistrymod.registry.ChemistryModDataComponents;
@@ -40,8 +38,8 @@ public class TestTubeItem extends Item {
 		if (mixtureComponent == null) {
 			return;
 		}
-		for (Compound compound : mixtureComponent.mixture().compounds()) {
-			components.add(Component.literal(compound.getFormula()).withStyle(ChatFormatting.GRAY));
+		for (MixtureCompound mixtureCompound : mixtureComponent.mixture().mixtureCompounds()) {
+			components.add(Component.literal(mixtureCompound.getFormula()).withStyle(ChatFormatting.GRAY));
 		}
 	}
 
@@ -76,27 +74,14 @@ public class TestTubeItem extends Item {
 			return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.empty");
 		}
 		Mixture itemMixture = itemMixtureComponent.mixture();
-		if (itemMixture.compounds().isEmpty()) {
+		if (itemMixture.mixtureCompounds().isEmpty()) {
 			return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.empty");
 		}
-		if (itemMixture.compounds().size() > 1) {
+		if (itemMixture.mixtureCompounds().size() > 1) {
 			return super.getName(itemStack);
 		}
-		Compound compound = itemMixture.compounds().getFirst();
-		Element element = null;
-		for (Holder<Element> atom : compound.atoms()) {
-			if (element == null) {
-				element = atom.value();
-			}
-			else if (!atom.value().equals(element)) {
-				element = null;
-				break;
-			}
-		}
-		if (element == null) {
-			return super.getName(itemStack);
-		}
-		return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.contents", element.name());
+		MixtureCompound mixtureCompound = itemMixture.mixtureCompounds().getFirst();
+		return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.contents", mixtureCompound.compound().name());
 	}
 
 	@Override

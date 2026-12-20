@@ -10,6 +10,10 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+
+    maven {
+        url = "https://www.ebi.ac.uk/intact/maven/nexus/content/repositories/ebi-repo/"
+    }
 }
 
 base {
@@ -68,9 +72,9 @@ sourceSets.main.resources {
     srcDir "src/generated/resources"
 }
 
-
 dependencies {
-
+    jarJar(implementation "uk.ac.ebi.beam:beam-core:1.4")
+    additionalRuntimeClasspath "uk.ac.ebi.beam:beam-core:1.4"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

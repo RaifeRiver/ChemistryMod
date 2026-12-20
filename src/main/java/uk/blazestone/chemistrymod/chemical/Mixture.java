@@ -2,38 +2,36 @@ package uk.blazestone.chemistrymod.chemical;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 import java.util.*;
 
-public record Mixture(List<Compound> compounds, float temperature) {
+public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature) {
 	public static final Codec<Mixture> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-			Compound.CODEC.listOf().fieldOf("compounds").forGetter(Mixture::compounds),
+			MixtureCompound.CODEC.listOf().fieldOf("compounds").forGetter(Mixture::mixtureCompounds),
 			Codec.FLOAT.fieldOf("temperature").forGetter(Mixture::temperature)
 	).apply(instance, Mixture::new));
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, Mixture> STREAM_CODEC = StreamCodec.composite(
-			Compound.STREAM_CODEC.apply(ByteBufCodecs.list()), Mixture::compounds,
+			MixtureCompound.STREAM_CODEC.apply(ByteBufCodecs.list()), Mixture::mixtureCompounds,
 			ByteBufCodecs.FLOAT, Mixture::temperature,
 			Mixture::new
 	);
 
 	public float getMass() {
 		float mass = 0.0f;
-		for (Compound compound : compounds) {
-			mass += compound.getMass();
+		for (MixtureCompound mixtureCompound : mixtureCompounds) {
+			mass += mixtureCompound.getMass();
 		}
 		return mass;
 	}
 
 	public float getVolume() {
 		float volume = 0.0f;
-		for (Compound compound : compounds) {
-			volume += compound.getVolume(temperature);
+		for (MixtureCompound mixtureCompound : mixtureCompounds) {
+			volume += mixtureCompound.getVolume(temperature);
 		}
 		return volume;
 	}
@@ -51,8 +49,8 @@ public record Mixture(List<Compound> compounds, float temperature) {
 	public float getHeatCapacity() {
 		float mass = getMass();
 		float heatCapacity = 0.0f;
-		for (Compound compound : compounds) {
-			heatCapacity += compound.getMass() / mass * compound.getHeatCapacity();
+		for (MixtureCompound mixtureCompound : mixtureCompounds) {
+			heatCapacity += mixtureCompound.getMass() / mass * mixtureCompound.getHeatCapacity();
 		}
 		return heatCapacity;
 	}
@@ -63,12 +61,12 @@ public record Mixture(List<Compound> compounds, float temperature) {
 	}
 
 	public int getRGBColour() {
-		float[] absorbedWavelengths = new float[compounds.size()];
-		float[] intensities = new float[compounds.size()];
-		for (int i = 0; i < compounds.size(); i++) {
-			Compound compound = compounds.get(i);
-			absorbedWavelengths[i] = compound.getAbsorbedWavelength();
-			intensities[i] = compound.getIntensity();
+		float[] absorbedWavelengths = new float[mixtureCompounds.size()];
+		float[] intensities = new float[mixtureCompounds.size()];
+		for (int i = 0; i < mixtureCompounds.size(); i++) {
+			MixtureCompound mixtureCompound = mixtureCompounds.get(i);
+			absorbedWavelengths[i] = mixtureCompound.getAbsorbedWavelength();
+			intensities[i] = mixtureCompound.getIntensity();
 		}
 		float x = 0.0f;
 		float y = 0.0f;
@@ -76,7 +74,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		float whiteY = 0.0f;
 		for (int lambda = 380; lambda <= 750; lambda += 5) {
 			float absorbance = 0.0f;
-			for (int i = 0; i < compounds.size(); i++) {
+			for (int i = 0; i < mixtureCompounds.size(); i++) {
 				float difference = lambda - absorbedWavelengths[i];
 				absorbance = absorbance + intensities[i] * (float) Math.exp(difference * difference / -1800.0f);
 			}
@@ -104,53 +102,53 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		if (transfer == 0.0f) {
 			return this;
 		}
-		List<Compound> newCompounds;
+		List<MixtureCompound> newMixtureCompounds;
 		float newTemperature = temperature;
 		if (transfer < 0.0f) {
-			newCompounds = new ArrayList<>();
+			newMixtureCompounds = new ArrayList<>();
 			float volume = getVolume();
-			for (Compound compound : compounds) {
-				float compoundVolume = compound.getVolume(temperature);
+			for (MixtureCompound mixtureCompound : mixtureCompounds) {
+				float compoundVolume = mixtureCompound.getVolume(temperature);
 				float volumeFraction = compoundVolume / volume;
-				newCompounds.add(compound.withMoleChange(compound.moles() * volumeFraction * -transfer));
+				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * volumeFraction * -transfer));
 			}
 		}
 		else {
-			newCompounds = new ArrayList<>(compounds);
+			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
 			float volume = other.getVolume();
 			float heatCapacity = getMass() * getHeatCapacity();
 			float transferHeatCapacity = transfer * other.getHeatCapacity();
 			newTemperature = (heatCapacity * temperature + transferHeatCapacity * other.temperature) / (heatCapacity + transferHeatCapacity);
-			for (Compound compound : other.compounds) {
+			for (MixtureCompound mixtureCompound : other.mixtureCompounds) {
 				boolean found = false;
-				ListIterator<Compound> iterator = newCompounds.listIterator();
+				ListIterator<MixtureCompound> iterator = newMixtureCompounds.listIterator();
 				while (iterator.hasNext()) {
-					Compound next = iterator.next();
-					if (next.equalsIgnoreMoles(compound)) {
-						iterator.set(next.withMoleChange(compound.moles() / volume * transfer));
+					MixtureCompound next = iterator.next();
+					if (next.equalsIgnoreMoles(mixtureCompound)) {
+						iterator.set(next.withMoleChange(mixtureCompound.moles() / volume * transfer));
 						found = true;
 						break;
 					}
 				}
 				if (!found) {
-					newCompounds.add(compound.withMoles(compound.moles() / volume * transfer));
+					newMixtureCompounds.add(mixtureCompound.withMoles(mixtureCompound.moles() / volume * transfer));
 				}
 			}
 		}
-		return new Mixture(newCompounds, newTemperature);
+		return new Mixture(newMixtureCompounds, newTemperature);
 	}
 
 	public float getTotalMoles() {
 		float moles = 0.0f;
-		for (Compound compound : compounds) {
-			moles += compound.moles();
+		for (MixtureCompound mixtureCompound : mixtureCompounds) {
+			moles += mixtureCompound.moles();
 		}
 		return moles;
 	}
 
-	private void attemptReaction(List<Compound> compounds, int aIndex, int bIndex, float thermalEnergy, float maxReactedMoles) {
-		Compound a = compounds.get(aIndex);
-		Compound b = compounds.get(bIndex);
+	private void attemptReaction(List<MixtureCompound> mixtureCompounds, int aIndex, int bIndex, float thermalEnergy, float maxReactedMoles) {
+		MixtureCompound a = mixtureCompounds.get(aIndex);
+		MixtureCompound b = mixtureCompounds.get(bIndex);
 		ArrayList<ReactiveSite> aReactiveSites = a.getReactiveSites();
 		ArrayList<ReactiveSite> bReactiveSites = b.getReactiveSites();
 		float energyChange = thermalEnergy;
@@ -170,23 +168,23 @@ public record Mixture(List<Compound> compounds, float temperature) {
 				else {
 					continue;
 				}
-				Element aElement = a.atoms().get(aSite.atom()).value();
-				Element bElement = b.atoms().get(bSite.atom()).value();
+				Element aElement = Element.getElement(a.atoms()[aSite.atom()]);
+				Element bElement = Element.getElement(b.atoms()[bSite.atom()]);
 				float electronegativityDifference = Math.abs(aElement.electronegativity() - bElement.electronegativity());
 				if (electronegativityDifference < 0.3f && !noBrokenBonds) {
 					continue;
 				}
 				float aBrokenEnergy = 0.0f;
 				if (aSite.brokenBond() != -1) {
-					aBrokenEnergy = Compound.getBondEnergy(aElement, a.atoms().get(aSite.atom2()).value(), bondCount);
+					aBrokenEnergy = MixtureCompound.getBondEnergy(aElement, Element.getElement(a.atoms()[aSite.atom2()]), bondCount);
 				}
 				float bBrokenEnergy = 0.0f;
 				if (bSite.brokenBond() != -1) {
-					bBrokenEnergy = Compound.getBondEnergy(bElement, b.atoms().get(bSite.atom2()).value(), bondCount);
+					bBrokenEnergy = MixtureCompound.getBondEnergy(bElement, Element.getElement(b.atoms()[bSite.atom2()]), bondCount);
 				}
-				float formedEnergy = Compound.getBondEnergy(aElement, bElement, bondCount);
+				float formedEnergy = MixtureCompound.getBondEnergy(aElement, bElement, bondCount);
 				if (aSite.atom2() != -1 && bSite.atom2() != -1) {
-					formedEnergy += Compound.getBondEnergy(a.atoms().get(aSite.atom2()).value(), b.atoms().get(bSite.atom2()).value(), bondCount);
+					formedEnergy += MixtureCompound.getBondEnergy(Element.getElement(a.atoms()[aSite.atom2()]), Element.getElement(b.atoms()[bSite.atom2()]), bondCount);
 				}
 				float bondEnergy = aBrokenEnergy + bBrokenEnergy - formedEnergy;
 				float activationEnergy = Math.max(40.0f + 0.5f * bondEnergy, 0.0f);
@@ -201,14 +199,9 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		if (bestAReactiveSite == null || bestBReactiveSite == null) {
 			return;
 		}
-		ArrayList<Holder<Element>> atoms = new ArrayList<>();
-		for (Holder<Element> atom : a.atoms()) {
-			atoms.add(atom);
-		}
+		ArrayList<Integer> atoms = new ArrayList<>(Arrays.asList(a.atoms()));
 		int bOffset = atoms.size();
-		for (Holder<Element> atom : b.atoms()) {
-			atoms.add(atom);
-		}
+		atoms.addAll(Arrays.asList(b.atoms()));
 		ArrayList<Bond> bonds = new ArrayList<>();
 		for (int i = 0; i < a.bonds().length; i++) {
 			if (i != bestAReactiveSite.brokenBond()) {
@@ -223,7 +216,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 		}
 		bonds.add(new Bond(bestAReactiveSite.atom(), bestBReactiveSite.atom() + bOffset, bestBondCount));
 		boolean[] visited = new boolean[atoms.size()];
-		ArrayList<Compound> products = new ArrayList<>();
+		ArrayList<MixtureCompound> products = new ArrayList<>();
 		float reactedMoles = Math.min(maxReactedMoles, aIndex == bIndex ? a.moles() / 2.0f : Math.min(a.moles(), b.moles()));
 		for (int i = 0; i < atoms.size(); i++) {
 			if (!visited[i]) {
@@ -247,7 +240,7 @@ public record Mixture(List<Compound> compounds, float temperature) {
 						}
 					}
 				}
-				ArrayList<Holder<Element>> newAtoms = new ArrayList<>();
+				ArrayList<Integer> newAtoms = new ArrayList<>();
 				int[] indexMap = new int[atoms.size()];
 				Arrays.fill(indexMap, -1);
 				for(int j = 0; j < indices.size(); j++) {
@@ -264,78 +257,78 @@ public record Mixture(List<Compound> compounds, float temperature) {
 					}
 				}
 				boolean found = false;
-				Compound compound = new Compound(HolderSet.direct(newAtoms), newBonds.toArray(Bond[]::new), reactedMoles);
-				ListIterator<Compound> productIterator = products.listIterator();
+				MixtureCompound mixtureCompound = new MixtureCompound(Compound.loadCompound(Compound.getSMILES(newAtoms.toArray(Integer[]::new), newBonds.toArray(Bond[]::new))), reactedMoles);
+				ListIterator<MixtureCompound> productIterator = products.listIterator();
 				while(productIterator.hasNext()) {
-					Compound product = productIterator.next();
-					if (product.equalsIgnoreMoles(compound)) {
+					MixtureCompound product = productIterator.next();
+					if (product.equalsIgnoreMoles(mixtureCompound)) {
 						productIterator.set(product.withMoleChange(reactedMoles));
 						found = true;
 						break;
 					}
 				}
 				if (!found) {
-					products.add(compound);
+					products.add(mixtureCompound);
 				}
 			}
 		}
 		if (aIndex == bIndex) {
 			if (Math.abs(a.moles() - reactedMoles * 2.0f) < 0.000000001f) {
-				compounds.remove(a);
+				mixtureCompounds.remove(a);
 			}
 			else {
-				compounds.set(compounds.indexOf(a), a.withMoleChange(reactedMoles * -2.0f));
+				mixtureCompounds.set(mixtureCompounds.indexOf(a), a.withMoleChange(reactedMoles * -2.0f));
 			}
 		}
 		else {
 			if (Math.abs(a.moles() - reactedMoles) < 0.000000001f) {
-				compounds.remove(a);
+				mixtureCompounds.remove(a);
 			}
 			else {
-				compounds.set(compounds.indexOf(a), a.withMoleChange(-reactedMoles));
+				mixtureCompounds.set(mixtureCompounds.indexOf(a), a.withMoleChange(-reactedMoles));
 			}
 			if (Math.abs(b.moles() - reactedMoles) < 0.000000001f) {
-				compounds.remove(b);
+				mixtureCompounds.remove(b);
 			}
 			else {
-				compounds.set(compounds.indexOf(b), b.withMoleChange(-reactedMoles));
+				mixtureCompounds.set(mixtureCompounds.indexOf(b), b.withMoleChange(-reactedMoles));
 			}
 		}
-		for (Compound product : products) {
+		for (MixtureCompound product : products) {
 			boolean found = false;
-			ListIterator<Compound> compoundIterator = compounds.listIterator();
+			ListIterator<MixtureCompound> compoundIterator = mixtureCompounds.listIterator();
 			while(compoundIterator.hasNext()) {
-				Compound compound = compoundIterator.next();
-				if (product.equalsIgnoreMoles(compound)) {
-					compoundIterator.set(compound.withMoleChange(product.moles()));
+				MixtureCompound mixtureCompound = compoundIterator.next();
+				if (product.equalsIgnoreMoles(mixtureCompound)) {
+					compoundIterator.set(mixtureCompound.withMoleChange(product.moles()));
 					found = true;
 					break;
 				}
 			}
 			if (!found) {
-				compounds.add(product);
+				mixtureCompounds.add(product);
 			}
 		}
 	}
 
 	public Mixture withUpdate(float deltaTime) {
-		List<Compound> newCompounds = new ArrayList<>(compounds);
-		for (int aIndex = 0; aIndex < newCompounds.size(); aIndex++) {
-			for (int bIndex = 0; bIndex < newCompounds.size(); bIndex++) {
+		List<MixtureCompound> newMixtureCompounds = new ArrayList<>(mixtureCompounds);
+		for (int aIndex = 0; aIndex < newMixtureCompounds.size(); aIndex++) {
+			for (int bIndex = 0; bIndex < newMixtureCompounds.size(); bIndex++) {
 				float thermalEnergy = 0.0f;
-				for (Compound compound : newCompounds) {
-					thermalEnergy += compound.getHeatCapacity() * compound.moles() * temperature / 1000.0f;
+				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
+					thermalEnergy += mixtureCompound.getHeatCapacity() * mixtureCompound.moles() * temperature / 1000.0f;
 				}
 				float moles = 0.0f;
-				for (Compound compound : newCompounds) {
-					moles += compound.moles();
+				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
+					moles += mixtureCompound.moles();
 				}
-				attemptReaction(newCompounds, aIndex, bIndex, thermalEnergy, moles * deltaTime);
-				if (aIndex >= newCompounds.size()) {
+				attemptReaction(newMixtureCompounds, aIndex, bIndex, thermalEnergy, moles * deltaTime);
+				if (aIndex >= newMixtureCompounds.size()) {
 					break;
 				}
 			}
 		}
-		return new Mixture(newCompounds, temperature);
+		return new Mixture(newMixtureCompounds, temperature);
 	}
 }

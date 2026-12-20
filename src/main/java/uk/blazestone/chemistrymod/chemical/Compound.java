@@ -1,208 +1,175 @@
 package uk.blazestone.chemistrymod.chemical;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.RegistryCodecs;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import uk.blazestone.chemistrymod.registry.ChemistryModRegistries;
+import net.minecraft.util.GsonHelper;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import uk.ac.ebi.beam.*;
+import uk.blazestone.chemistrymod.ChemistryMod;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.concurrent.*;
 
-public record Compound(HolderSet<Element> atoms, Bond[] bonds, float moles) {
+@EventBusSubscriber(modid = ChemistryMod.MODID)
+public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 	public static final Codec<Compound> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
-			RegistryCodecs.homogeneousList(ChemistryModRegistries.ELEMENT_REGISTRY_KEY).fieldOf("atoms").forGetter(Compound::atoms),
+			Codec.INT.listOf().xmap((list) -> list.toArray(Integer[]::new), Arrays::asList).fieldOf("atoms").forGetter(Compound::atoms),
 			Bond.CODEC.listOf().xmap((list) -> list.toArray(Bond[]::new), Arrays::asList).fieldOf("bonds").forGetter(Compound::bonds),
-			Codec.FLOAT.fieldOf("moles").forGetter(Compound::moles)
+			Codec.STRING.fieldOf("name").forGetter(Compound::name)
 	).apply(instance, Compound::new));
 
-	public static final StreamCodec<RegistryFriendlyByteBuf, Compound> STREAM_CODEC = StreamCodec.composite(
-			ByteBufCodecs.holderSet(ChemistryModRegistries.ELEMENT_REGISTRY_KEY), Compound::atoms,
+	public static final StreamCodec<ByteBuf, Compound> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.INT.apply(ByteBufCodecs.list()).map((list) -> list.toArray(Integer[]::new), Arrays::asList), Compound::atoms,
 			Bond.STREAM_CODEC.apply(ByteBufCodecs.list()).map((list) -> list.toArray(Bond[]::new), Arrays::asList), Compound::bonds,
-			ByteBufCodecs.FLOAT, Compound::moles,
+			ByteBufCodecs.STRING_UTF8, Compound::name,
 			Compound::new
 	);
 
-	public String getFormula() {
-		StringBuilder formula = new StringBuilder();
-		atoms.stream().collect(Collectors.groupingBy((atom) -> atom.value().symbol(), Collectors.counting())).entrySet().stream().sorted(Map.Entry.comparingByKey()).forEachOrdered((atom) -> {
-			formula.append(atom.getKey());
-			if (atom.getValue() > 1) {
-				formula.append(atom.getValue());
-			}
-		});
-		return formula.toString();
-	}
+	private static final ConcurrentHashMap<String, Compound> COMPOUND_CACHE = new ConcurrentHashMap<>();
+	private static final BlockingQueue<String> REQUEST_QUEUE = new LinkedBlockingQueue<>();
+	private static ExecutorService executorService;
 
-	public float getHeatCapacity() {
-		float mass = 0.0f;
-		float heatCapacity = 0.0f;
-		for (Holder<Element> atomHolder : atoms) {
-			Element atom = atomHolder.value();
-			mass += atom.massNumber();
-			heatCapacity += atom.heatCapacity();
-		}
-		return heatCapacity / mass;
-	}
-
-	public int getValency(int index) {
-		int valency = 0;
-		for (Bond bond : bonds) {
-			if (bond.a() == index || bond.b() == index) {
-				valency += bond.count();
-			}
-		}
-		return valency;
-	}
-
-	public int getAvailableValency(int index) {
-		return atoms.get(index).value().valency() - getValency(index);
-	}
-
-	public float[] getCharges() {
-		float[] charges = new float[atoms.size()];
-		for (Bond bond : bonds) {
-			float aElectronegativity = atoms.get(bond.a()).value().electronegativity();
-			float bElectronegativity = atoms.get(bond.b()).value().electronegativity();
-			float difference = (aElectronegativity - bElectronegativity) * bond.count();
-			charges[bond.a()] += difference;
-			charges[bond.b()] -= difference;
-		}
-		return charges;
-	}
-
-	public float getMass() {
-		float mr = 0;
-		for (Holder<Element> atom : atoms) {
-			mr += atom.value().massNumber();
-		}
-		return moles * mr;
-	}
-
-	@SuppressWarnings("unused")
-	public float getVolume(float temperature) {
-		return getMass(); // TODO: calculate volume
-	}
-
-	public Compound withMoles(float m) {
-		if (m == moles) {
-			return this;
-		}
-		return new Compound(atoms, bonds, m);
-	}
-
-	public Compound withMoleChange(float change) {
-		if (change == 0.0f) {
-			return this;
-		}
-		return withMoles(moles + change);
-	}
-
-	public boolean equalsIgnoreMoles(Compound other) {
-		if (other == null) {
-			return false;
-		}
-		if (atoms.size() != other.atoms.size() || bonds.length != other.bonds.length) {
-			return false;
-		}
-		List<Holder<Element>> sortedAtoms = atoms.stream().sorted(Comparator.comparingInt(Object::hashCode)).toList();
-		List<Holder<Element>> otherSortedAtoms = other.atoms.stream().sorted(Comparator.comparingInt(Object::hashCode)).toList();
-		Bond[] sortedBonds = Arrays.copyOf(bonds, bonds.length);
-		Arrays.sort(sortedBonds, Comparator.comparingInt(Objects::hashCode));
-		Bond[] otherSortedBonds = Arrays.copyOf(other.bonds, other.bonds.length);
-		Arrays.sort(otherSortedBonds, Comparator.comparingInt(Objects::hashCode));
-		return sortedAtoms.equals(otherSortedAtoms) && Arrays.equals(sortedBonds, otherSortedBonds);
-	}
-
-	public ArrayList<ReactiveSite> getReactiveSites() {
-		ArrayList<ReactiveSite> reactiveSites = new ArrayList<>();
-		float[] charges = getCharges();
-		for (int i = 0; i < atoms.size(); i++) {
-			int valency = getAvailableValency(i);
-			if (valency > 0) {
-				reactiveSites.add(new ReactiveSite(i, -1, -1, Math.min(valency, 3), Float.POSITIVE_INFINITY));
-			}
-		}
-		for (int i = 0; i < bonds.length; i++) {
-			Bond bond = bonds[i];
-			float chargeDifference = Math.abs(charges[bond.a()] - charges[bond.b()]);
-			reactiveSites.add(new ReactiveSite(bond.a(), bond.b(), i, bond.count(), chargeDifference));
-			reactiveSites.add(new ReactiveSite(bond.b(), bond.a(), i, bond.count(), chargeDifference));
-		}
-		return reactiveSites;
-	}
-
-	public int getConjugatedBonds() {
-		boolean[] piAtoms = new boolean[atoms.size()];
-		for (Bond bond : bonds) {
-			if (bond.count() > 1) {
-				piAtoms[bond.a()] = true;
-				piAtoms[bond.b()] = true;
-			}
-		}
-		boolean[] visited = new boolean[atoms.size()];
-		float maxN = 0.0f;
-		for (int i = 0; i < atoms.size(); i++){
-			if (visited[i] || !piAtoms[i]) {
-				continue;
-			}
-			visited[i] = true;
-			ArrayDeque<Integer> queue = new ArrayDeque<>();
-			queue.add(i);
-			Set<Bond> connectedBonds = new HashSet<>();
-			while (!queue.isEmpty()) {
-				int index = queue.removeFirst();
-				for (Bond bond : bonds) {
-					if (bond.a() == index || bond.b() == index) {
-						int index2 = bond.a() == index ? bond.b() : bond.a();
-						if (piAtoms[index2]) {
-							if (bond.count() > 1) {
-								connectedBonds.add(bond);
-								if (!visited[index2]) {
-									queue.add(index2);
-									visited[index2] = true;
-								}
+	@SubscribeEvent
+	public static void onCommonSetup(FMLCommonSetupEvent event) {
+		executorService = Executors.newSingleThreadExecutor();
+		executorService.submit(() -> {
+			try (HttpClient httpClient = HttpClient.newHttpClient()) {
+				long lastRequestTime = 0;
+				while (!Thread.currentThread().isInterrupted()) {
+					try {
+						String smiles = REQUEST_QUEUE.take();
+						long currentTime = System.currentTimeMillis();
+						if (lastRequestTime + 500 > currentTime) {
+							Thread.sleep(500 - (currentTime - lastRequestTime));
+						}
+						lastRequestTime = currentTime;
+						HttpRequest request = HttpRequest.newBuilder(URI.create("https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/JSON?smiles=" + URLEncoder.encode(smiles, StandardCharsets.UTF_8))).build();
+						HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+						if (response.statusCode() != 200) {
+							ChemistryMod.LOGGER.error("Error connecting to PubChem API");
+							continue;
+						}
+						JsonObject responseObject = GsonHelper.parse(response.body());
+						JsonArray properties = responseObject.getAsJsonObject("PropertyTable").getAsJsonArray("Properties");
+						String name = "Unknown";
+						for (JsonElement property : properties) {
+							JsonObject propertyObject = property.getAsJsonObject();
+							if (propertyObject.has("Title")) {
+								name = propertyObject.getAsJsonPrimitive("Title").getAsString();
 							}
 						}
+						Graph graph = Graph.fromSmiles(smiles);
+						ArrayList<Integer> atoms = new ArrayList<>();
+						for (Atom atom : graph.atoms()) {
+							atoms.add(atom.element().atomicNumber());
+						}
+						ArrayList<Bond> bonds = new ArrayList<>();
+						for (Edge edge : graph.edges()) {
+							bonds.add(new Bond(edge.either(), edge.other(edge.either()), edge.bond().order()));
+						}
+						Compound compound = new Compound(atoms.toArray(Integer[]::new), bonds.toArray(Bond[]::new), name);
+						COMPOUND_CACHE.put(smiles, compound);
+						DataResult<JsonElement> encoded = CODEC.encodeStart(JsonOps.INSTANCE, compound);
+						encoded.ifSuccess((json) -> {
+							try {
+								MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+								byte[] hashBytes = messageDigest.digest(smiles.getBytes());
+								String hash = HexFormat.of().formatHex(hashBytes).substring(0, 16);
+								Files.writeString(FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID)).resolve(hash + ".json"), json.toString());
+							}
+							catch (IOException e) {
+								ChemistryMod.LOGGER.error("Error saving cache file", e);
+							}
+							catch (NoSuchAlgorithmException e) {
+								throw new RuntimeException("Failed to generate file hash", e);
+							}
+						});
+					}
+					catch (IOException ignored) {}
+					catch (InterruptedException e) {
+						Thread.currentThread().interrupt();
 					}
 				}
 			}
-			float n = 0.0f;
-			for (Bond bond : connectedBonds) {
-				n += bond.count();
+		});
+	}
+
+	@SubscribeEvent
+	public static void onGameShuttingDown(GameShuttingDownEvent event) {
+		executorService.shutdownNow();
+	}
+
+	public static String getSMILES(Integer[] atoms, Bond[] bonds) {
+		GraphBuilder graphBuilder = GraphBuilder.create(atoms.length);
+		for (int atom : atoms) {
+			graphBuilder.add(AtomBuilder.aliphatic(uk.ac.ebi.beam.Element.ofNumber(atom)).hydrogens(0).build());
+		}
+		for (Bond bond : bonds) {
+			switch (bond.count()) {
+				case 1 -> graphBuilder.singleBond(bond.a(), bond.b());
+				case 2 -> graphBuilder.doubleBond(bond.a(), bond.b());
+				case 3 -> graphBuilder.add(bond.a(), bond.b(), uk.ac.ebi.beam.Bond.TRIPLE);
+				default -> throw new IllegalArgumentException("Invalid bond count");
 			}
-			if (n > maxN) {
-				maxN = n;
+		}
+		Graph graph = graphBuilder.build();
+		try {
+			return graph.toSmiles();
+		}
+		catch (IOException e) {
+			throw new RuntimeException("Error creating SMILES string");
+		}
+	}
+
+	public static Compound loadCompound(String smiles) {
+		return COMPOUND_CACHE.computeIfAbsent(smiles, (key) -> {
+			String hash;
+			try {
+				MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+				byte[] hashBytes = messageDigest.digest(key.getBytes());
+				hash = HexFormat.of().formatHex(hashBytes).substring(0, 16);
 			}
-		}
-		return Math.round(maxN);
+			catch (NoSuchAlgorithmException e) {
+				throw new RuntimeException("Failed to generate file hash", e);
+			}
+			Path cacheFilePath = FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID)).resolve(hash + ".json");
+			if (Files.exists(cacheFilePath)) {
+				try {
+					return CODEC.parse(JsonOps.INSTANCE, GsonHelper.parse(Files.newBufferedReader(cacheFilePath))).getOrThrow((message) -> new RuntimeException("Error parsing cache file: " + message));
+				}
+				catch (IOException | RuntimeException ignored) {}
+			}
+			if (!REQUEST_QUEUE.contains(key)) {
+				REQUEST_QUEUE.add(key);
+			}
+			return null;
+		});
 	}
 
-	public float getAbsorbedWavelength() {
-		int conjugatedBonds = getConjugatedBonds();
-		if (conjugatedBonds == 0) {
-			return 160.0f;
-		}
-		return 580.0f - 405.0f * (float) Math.exp(-0.11f * (conjugatedBonds - 1));
-	}
-
-	public float getIntensity() {
-		return 0.8f * getConjugatedBonds();
-	}
-
-	public static float getBondEnergy(Element a, Element b, int count) {
-		float electronegativityDifference = a.electronegativity() - b.electronegativity();
-		float countScale = 1.0f;
-		if (count == 2) {
-			countScale = 1.75f;
-		}
-		else if (count == 3) {
-			countScale = 2.4f;
-		}
-		return ((a.bondEnergy() + b.bondEnergy()) / 2.0f + 96.48f * electronegativityDifference * electronegativityDifference) * countScale;
+	public static Compound fromElement(Element element) {
+		return new Compound(new Integer[] {element.protonNumber()}, new Bond[0], element.name());
 	}
 }
