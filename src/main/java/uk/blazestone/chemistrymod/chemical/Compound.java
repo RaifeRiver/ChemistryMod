@@ -98,7 +98,7 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 								MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
 								byte[] hashBytes = messageDigest.digest(smiles.getBytes());
 								String hash = HexFormat.of().formatHex(hashBytes).substring(0, 16);
-								Files.writeString(FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID)).resolve(hash + ".json"), json.toString());
+								Files.writeString(FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID, "compounds")).resolve(hash + ".json"), json.toString());
 							}
 							catch (IOException e) {
 								ChemistryMod.LOGGER.error("Error saving cache file", e);
@@ -155,7 +155,7 @@ public record Compound(Integer[] atoms, Bond[] bonds, String name) {
 			catch (NoSuchAlgorithmException e) {
 				throw new RuntimeException("Failed to generate file hash", e);
 			}
-			Path cacheFilePath = FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID)).resolve(hash + ".json");
+			Path cacheFilePath = FMLPaths.getOrCreateGameRelativePath(Path.of("cache", ChemistryMod.MODID, "compounds")).resolve(hash + ".json");
 			if (Files.exists(cacheFilePath)) {
 				try {
 					return CODEC.parse(JsonOps.INSTANCE, GsonHelper.parse(Files.newBufferedReader(cacheFilePath))).getOrThrow((message) -> new RuntimeException("Error parsing cache file: " + message));
