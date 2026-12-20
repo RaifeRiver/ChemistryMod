@@ -4,6 +4,6 @@
 	"item.chemistrymod.test_tube.contents": "%s Test Tube",
 	"item.chemistrymod.test_tube.empty": "Empty Test Tube",
 	"item.chemistrymod.thermometer": "Thermometer",
-	"item.chemistrymod.thermometer.temperature": "Temperature: %sK",
+	"item.chemistrymod.thermometer.temperature": "Temperature: %s°C",
 	"itemGroup.chemistrymod.creative_mode_tab": "Chemistry Mod"
 }

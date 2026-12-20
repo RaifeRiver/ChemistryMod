@@ -9,6 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -26,7 +27,7 @@ public class ThermometerItem extends Item {
 			return InteractionResult.PASS;
 		}
 		if (context.getLevel().getBlockEntity(context.getClickedPos()) instanceof BeakerBlockEntity beakerBlockEntity) {
-			serverPlayer.displayClientMessage(Component.translatable("item." + ChemistryMod.MODID + ".thermometer.temperature", String.format("%.1f", beakerBlockEntity.getMixture().getTemperature())), true);
+			serverPlayer.displayClientMessage(Component.translatable("item." + ChemistryMod.MODID + ".thermometer.temperature", String.format("%.1f", Temperature.kelvinToCelsius(beakerBlockEntity.getMixture().getTemperature()))), true);
 			return InteractionResult.SUCCESS;
 		}
 		return InteractionResult.PASS;
