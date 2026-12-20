@@ -43,10 +43,13 @@ public class ChemistryModElementProvider extends JsonCodecProvider<Element> {
 		ChemistryMod.LOGGER.info("Found {} elements", elements.size());
 		for (JsonElement elementElement : elements) {
 			JsonObject elementObject = elementElement.getAsJsonObject();
+			int protonNumber = elementObject.getAsJsonPrimitive("number").getAsInt();
+			if (protonNumber > 118) {
+				continue;
+			}
 			String name = elementObject.getAsJsonPrimitive("name").getAsString();
 			ChemistryMod.LOGGER.debug("Found element {}", name.toLowerCase());
 			String symbol = elementObject.getAsJsonPrimitive("symbol").getAsString();
-			int protonNumber = elementObject.getAsJsonPrimitive("number").getAsInt();
 			float massNumber = elementObject.getAsJsonPrimitive("atomic_mass").getAsFloat();
 			float heatCapacity = elementObject.get("molar_heat").isJsonNull() ? 0 : elementObject.getAsJsonPrimitive("molar_heat").getAsFloat();
 			float electronegativity = elementObject.get("electronegativity_pauling").isJsonNull() ? 0 : elementObject.getAsJsonPrimitive("electronegativity_pauling").getAsFloat();
