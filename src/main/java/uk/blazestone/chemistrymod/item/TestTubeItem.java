@@ -1,6 +1,7 @@
 package uk.blazestone.chemistrymod.item;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -14,7 +15,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.blockentity.BeakerBlockEntity;
 import uk.blazestone.chemistrymod.chemical.MixtureCompound;
@@ -26,6 +26,7 @@ import uk.blazestone.chemistrymod.registry.ChemistryModItems;
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.List;
 
+@MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class TestTubeItem extends Item {
 	public TestTubeItem(Properties properties) {
@@ -44,7 +45,7 @@ public class TestTubeItem extends Item {
 	}
 
 	@Override
-	public @NotNull InteractionResult useOn(UseOnContext context) {
+	public InteractionResult useOn(UseOnContext context) {
 		Player player = context.getPlayer();
 		if (!(player instanceof ServerPlayer)) {
 			return InteractionResult.PASS;
@@ -62,13 +63,13 @@ public class TestTubeItem extends Item {
 			transferVolume = -itemMixture.getMaxTransfer(0.1f, -transferVolume);
 			beakerBlockEntity.setMixture(blockMixture.withTransfer(itemMixture, transferVolume));
 			itemStack.set(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT, new MixtureComponent(itemMixture.withTransfer(blockMixture, -transferVolume)));
-			return InteractionResult.CONSUME;
+			return InteractionResult.SUCCESS;
 		}
 		return InteractionResult.PASS;
 	}
 
 	@Override
-	public @NotNull Component getName(ItemStack itemStack) {
+	public Component getName(ItemStack itemStack) {
 		MixtureComponent itemMixtureComponent = itemStack.get(ChemistryModDataComponents.MIXTURE_DATA_COMPONENT);
 		if (itemMixtureComponent == null) {
 			return Component.translatable("item." + ChemistryMod.MODID + ".test_tube.empty");

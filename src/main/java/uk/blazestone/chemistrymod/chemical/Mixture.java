@@ -99,6 +99,9 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 	}
 
 	public float getTemperature() {
+		if (getMass() == 0) {
+			return 0.0f;
+		}
 		return thermalEnergy / (getHeatCapacity() * getMass());
 	}
 
@@ -125,7 +128,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		else {
 			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
 			float volume = other.getVolume();
-			newThermalEnergy = thermalEnergy + other.thermalEnergy * transfer * other.getMass();
+			newThermalEnergy = thermalEnergy + other.thermalEnergy * transfer / other.getMass();
 			for (MixtureCompound mixtureCompound : other.mixtureCompounds) {
 				boolean found = false;
 				ListIterator<MixtureCompound> iterator = newMixtureCompounds.listIterator();

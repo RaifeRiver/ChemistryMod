@@ -19,6 +19,7 @@ public class ChemistryModCreativeModeTabs {
 
 	public static final Supplier<CreativeModeTab> CREATIVE_MODE_TAB = CREATIVE_MODE_TABS.register("creative_mode_tab", () -> CreativeModeTab.builder().displayItems((displayParameters, output) -> {
 		output.accept(ChemistryModItems.BEAKER_BLOCK_ITEM.toStack());
+		output.accept(ChemistryModItems.THERMOMETER_ITEM.toStack());
 		output.accept(ChemistryModItems.TEST_TUBE_ITEM.toStack());
 		Element.forEachElement((element) -> {
 			ItemStack itemStack = ChemistryModItems.TEST_TUBE_ITEM.toStack();
