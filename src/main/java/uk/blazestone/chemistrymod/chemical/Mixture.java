@@ -320,7 +320,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 				mixtureCompounds.add(product);
 			}
 		}
-		return energyChange;
+		return -energyChange * reactedMoles;
 	}
 
 	public Mixture withUpdate(float deltaTime) {
@@ -328,15 +328,11 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		float newThermalEnergy = thermalEnergy;
 		for (int aIndex = 0; aIndex < newMixtureCompounds.size(); aIndex++) {
 			for (int bIndex = 0; bIndex < newMixtureCompounds.size(); bIndex++) {
-				float thermalEnergy = 0.0f;
-				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
-					thermalEnergy += mixtureCompound.getHeatCapacity() * mixtureCompound.moles() * newThermalEnergy / 1000.0f;
-				}
 				float moles = 0.0f;
 				for (MixtureCompound mixtureCompound : newMixtureCompounds) {
 					moles += mixtureCompound.moles();
 				}
-				newThermalEnergy += attemptReaction(newMixtureCompounds, aIndex, bIndex, thermalEnergy, moles * deltaTime);
+				newThermalEnergy += attemptReaction(newMixtureCompounds, aIndex, bIndex, newThermalEnergy, moles * deltaTime);
 				if (aIndex >= newMixtureCompounds.size()) {
 					break;
 				}
