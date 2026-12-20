@@ -257,7 +257,11 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float temperature)
 					}
 				}
 				boolean found = false;
-				MixtureCompound mixtureCompound = new MixtureCompound(Compound.loadCompound(Compound.getSMILES(newAtoms.toArray(Integer[]::new), newBonds.toArray(Bond[]::new))), reactedMoles);
+				Compound compound = Compound.loadCompound(Compound.getSMILES(newAtoms.toArray(Integer[]::new), newBonds.toArray(Bond[]::new)));
+				if (compound == null) {
+					continue;
+				}
+				MixtureCompound mixtureCompound = new MixtureCompound(compound, reactedMoles);
 				ListIterator<MixtureCompound> productIterator = products.listIterator();
 				while(productIterator.hasNext()) {
 					MixtureCompound product = productIterator.next();
