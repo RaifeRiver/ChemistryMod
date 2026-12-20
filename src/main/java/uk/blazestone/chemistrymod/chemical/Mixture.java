@@ -123,7 +123,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 				float volumeFraction = compoundVolume / volume;
 				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * volumeFraction * -transfer));
 			}
-			newThermalEnergy = thermalEnergy + thermalEnergy * transfer * getMass();
+			newThermalEnergy = thermalEnergy * (1 + transfer * volume);
 		}
 		else {
 			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
@@ -225,6 +225,9 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 			}
 		}
 		bonds.add(new Bond(bestAReactiveSite.atom(), bestBReactiveSite.atom() + bOffset, bestBondCount));
+		if (bestAReactiveSite.atom2() != -1 && bestBReactiveSite.atom2() != -1) {
+			bonds.add(new Bond(bestAReactiveSite.atom2(), bestBReactiveSite.atom2() + bOffset, bestBondCount));
+		}
 		boolean[] visited = new boolean[atoms.size()];
 		ArrayList<MixtureCompound> products = new ArrayList<>();
 		float reactedMoles = Math.min(maxReactedMoles, aIndex == bIndex ? a.moles() / 2.0f : Math.min(a.moles(), b.moles()));
@@ -269,7 +272,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 				boolean found = false;
 				Compound compound = Compound.loadCompound(Compound.getSMILES(newAtoms.toArray(Integer[]::new), newBonds.toArray(Bond[]::new)));
 				if (compound == null) {
-					continue;
+					return 0.0f;
 				}
 				MixtureCompound mixtureCompound = new MixtureCompound(compound, reactedMoles);
 				ListIterator<MixtureCompound> productIterator = products.listIterator();
