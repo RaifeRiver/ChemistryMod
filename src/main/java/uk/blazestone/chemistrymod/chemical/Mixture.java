@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import uk.blazestone.chemistrymod.ChemistryMod;
 
 import java.util.*;
 
@@ -186,15 +187,35 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 				}
 				float aBrokenEnergy = 0.0f;
 				if (aSite.brokenBond() != -1) {
-					aBrokenEnergy = BondType.getBondType(aElement.symbol(), Element.getElement(a.atoms()[aSite.atom2()]).symbol(), bondCount).bondEnergy();
+					BondType bondType = BondType.getBondType(aElement.symbol(), Element.getElement(a.atoms()[aSite.atom2()]).symbol(), bondCount);
+					if (bondType == null) {
+						ChemistryMod.LOGGER.warn("Missing bond type data between {} and {}", aElement.name(), Element.getElement(a.atoms()[aSite.atom2()]).name());
+						continue;
+					}
+					aBrokenEnergy = bondType.bondEnergy();
 				}
 				float bBrokenEnergy = 0.0f;
 				if (bSite.brokenBond() != -1) {
-					bBrokenEnergy = BondType.getBondType(bElement.symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount).bondEnergy();
+					BondType bondType = BondType.getBondType(bElement.symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount);
+					if (bondType == null) {
+						ChemistryMod.LOGGER.warn("Missing bond type data between {} and {}", bElement.name(), Element.getElement(b.atoms()[bSite.atom2()]).name());
+						continue;
+					}
+					bBrokenEnergy = bondType.bondEnergy();
 				}
-				float formedEnergy = BondType.getBondType(aElement.symbol(), bElement.symbol(), bondCount).bondEnergy();
+				BondType formedBondType = BondType.getBondType(aElement.symbol(), bElement.symbol(), bondCount);
+				if (formedBondType == null) {
+					ChemistryMod.LOGGER.warn("Missing bond type data between {} and {}", aElement.name(), bElement.name());
+					continue;
+				}
+				float formedEnergy = formedBondType.bondEnergy();
 				if (aSite.atom2() != -1 && bSite.atom2() != -1) {
-					formedEnergy += BondType.getBondType(Element.getElement(a.atoms()[aSite.atom2()]).symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount).bondEnergy();
+					BondType bondType = BondType.getBondType(Element.getElement(a.atoms()[aSite.atom2()]).symbol(), Element.getElement(b.atoms()[bSite.atom2()]).symbol(), bondCount);
+					if (bondType == null) {
+						ChemistryMod.LOGGER.warn("Missing bond type data between {} and {}", Element.getElement(a.atoms()[aSite.atom2()]).name(), Element.getElement(b.atoms()[bSite.atom2()]).name());
+						continue;
+					}
+					formedEnergy += bondType.bondEnergy();
 				}
 				float bondEnergy = aBrokenEnergy + bBrokenEnergy - formedEnergy;
 				float activationEnergy = Math.max(40.0f + 0.5f * bondEnergy, 0.0f);
