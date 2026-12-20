@@ -62,13 +62,24 @@ public class BeakerBlockEntity extends BlockEntity {
 
 	private void updateData() {
 		setChanged();
-		if (level != null && !level.isClientSide()) {
-			level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+		if (level != null && !level.isClientSide) {
+			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
 		}
+	}
+
+	private void tick() {
+		if (level == null || level.isClientSide) {
+			return;
+		}
+		mMixture = mMixture.withUpdate(0.0f);
+		if (mMixture.getTemperature() > 300.0f) {
+			level.explode(null, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 3.0f, Level.ExplosionInteraction.BLOCK);
+		}
+		updateData();
 	}
 
 	@SuppressWarnings("unused")
 	public static void tick(Level level, BlockPos pos, BlockState state, BeakerBlockEntity blockEntity) {
-		blockEntity.setMixture(blockEntity.getMixture().withUpdate(0.05f));
+		blockEntity.tick();
 	}
 }
