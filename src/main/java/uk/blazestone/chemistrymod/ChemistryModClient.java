@@ -13,6 +13,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 import uk.blazestone.chemistrymod.blockentity.renderer.BeakerBlockEntityRenderer;
 import uk.blazestone.chemistrymod.datagen.ChemistryModItemModelProvider;
 import uk.blazestone.chemistrymod.item.TestTubeItem;
+import uk.blazestone.chemistrymod.item.ThermometerItem;
 import uk.blazestone.chemistrymod.registry.ChemistryModBlockEntityTypes;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID, value = Dist.CLIENT)
@@ -33,7 +34,10 @@ public class ChemistryModClient {
 
 	@SubscribeEvent
 	public static void onClientSetup(FMLClientSetupEvent event) {
-		event.enqueueWork(TestTubeItem::registerItemRenderProperties);
+		event.enqueueWork(() -> {
+			TestTubeItem.registerItemRenderProperties();
+			ThermometerItem.registerItemRenderProperties();
+		});
 	}
 
 	@SubscribeEvent

@@ -1,0 +1,56 @@
+{
+  "parent": "minecraft:item/generated",
+  "overrides": [
+    {
+      "model": "chemistrymod:item/thermometer_1",
+      "predicate": {
+        "chemistrymod:temperature": 1.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_2",
+      "predicate": {
+        "chemistrymod:temperature": 2.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_3",
+      "predicate": {
+        "chemistrymod:temperature": 3.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_4",
+      "predicate": {
+        "chemistrymod:temperature": 4.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_5",
+      "predicate": {
+        "chemistrymod:temperature": 5.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_6",
+      "predicate": {
+        "chemistrymod:temperature": 6.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_7",
+      "predicate": {
+        "chemistrymod:temperature": 7.0
+      }
+    },
+    {
+      "model": "chemistrymod:item/thermometer_8",
+      "predicate": {
+        "chemistrymod:temperature": 8.0
+      }
+    }
+  ],
+  "textures": {
+    "layer0": "chemistrymod:item/thermometer_0"
+  }
+}

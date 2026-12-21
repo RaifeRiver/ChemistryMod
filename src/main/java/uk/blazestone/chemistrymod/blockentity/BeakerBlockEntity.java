@@ -71,7 +71,7 @@ public class BeakerBlockEntity extends BlockEntity {
 		if (level == null || level.isClientSide) {
 			return;
 		}
-		mMixture = mMixture.withUpdate(0.0f);
+		mMixture = mMixture.withUpdate(0.05f);
 		if (mMixture.getTemperature() > 300.0f) {
 			level.explode(null, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 3.0f, Level.ExplosionInteraction.BLOCK);
 		}

@@ -22,5 +22,13 @@ public class ChemistryModItemModelProvider extends ItemModelProvider {
 			itemModelBuilder.texture("layer1", modLoc("item/test_tube"));
 			testTubeItemModelBuilder.override().predicate(modLoc("fill_level"), i).model(itemModelBuilder).end();
 		}
+
+		ItemModelBuilder thermometerItemModelBuilder = withExistingParent("thermometer", mcLoc("item/generated"));
+		thermometerItemModelBuilder.texture("layer0", modLoc("item/thermometer_0"));
+		for (int i = 1; i <= 8; i++) {
+			ItemModelBuilder itemModelBuilder = withExistingParent("thermometer_" + i, mcLoc("item/generated"));
+			itemModelBuilder.texture("layer0", modLoc("item/thermometer_" + i));
+			thermometerItemModelBuilder.override().predicate(modLoc("temperature"), i).model(itemModelBuilder).end();
+		}
 	}
 }

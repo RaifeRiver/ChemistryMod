@@ -24,6 +24,53 @@ public record Element(String name, String symbol, int protonNumber, float massNu
 			Codec.INT.fieldOf("valency").validate((i) -> i >= 0 ? DataResult.success(i) : DataResult.error(() -> "Valency must be at least 0")).forGetter(Element::valency)
 	).apply(instance, Element::new));
 
+	public int getPeriod() {
+		if (protonNumber <= 2) {
+			return 1;
+		}
+		if (protonNumber <= 10) {
+			return 2;
+		}
+		if (protonNumber <= 18) {
+			return 3;
+		}
+		if (protonNumber <= 36) {
+			return 4;
+		}
+		if (protonNumber <= 54) {
+			return 5;
+		}
+		return 6;
+	}
+
+	public int getGroup() {
+		if (protonNumber == 1) {
+			return 1;
+		}
+		if (protonNumber == 2) {
+			return 18;
+		}
+		if (protonNumber <= 4) {
+			return protonNumber - 2;
+		}
+		if (protonNumber <= 10) {
+			return protonNumber + 8;
+		}
+		if (protonNumber <= 12) {
+			return protonNumber - 10;
+		}
+		if (protonNumber <= 18) {
+			return protonNumber;
+		}
+		if (protonNumber <= 36) {
+			return protonNumber - 18;
+		}
+		if (protonNumber <= 54) {
+			return protonNumber - 36;
+		}
+		return protonNumber - 54;
+	}
+
 	private static final HashMap<Integer, Element> ELEMENTS = new HashMap<>();
 
 	public static Element getElement(int protonNumber) {

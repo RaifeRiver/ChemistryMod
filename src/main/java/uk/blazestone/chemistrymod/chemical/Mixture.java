@@ -61,6 +61,10 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		return (float) Math.exp(-0.5f * t * t);
 	}
 
+	private float getGammaCorrected(float linear) {
+		return linear <= 0.0031308f ? linear * 12.92f : 1.055f * (float) Math.pow(linear, 0.41666666f) - 0.055f;
+	}
+
 	public int getRGBColour() {
 		float[] absorbedWavelengths = new float[mixtureCompounds.size()];
 		float[] intensities = new float[mixtureCompounds.size()];
@@ -72,30 +76,37 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		float x = 0.0f;
 		float y = 0.0f;
 		float z = 0.0f;
+		float whiteX = 0.0f;
 		float whiteY = 0.0f;
+		float whiteZ = 0.0f;
 		for (int lambda = 380; lambda <= 750; lambda += 5) {
 			float absorbance = 0.0f;
 			for (int i = 0; i < mixtureCompounds.size(); i++) {
 				float difference = lambda - absorbedWavelengths[i];
-				absorbance = absorbance + intensities[i] * (float) Math.exp(difference * difference / -1800.0f);
+				absorbance += intensities[i] * (float) Math.exp(difference * difference / -5000.0f);
 			}
 			float transmittance = (float) Math.pow(10.0f, -absorbance);
-			x += transmittance * (1.056f * gaussian(lambda, 599.8f, 37.9f, 31.0f) + 0.362f * gaussian(lambda, 442.0f, 16.0f, 26.7f) - 0.065f * gaussian(lambda, 501.1f, 20.4f, 26.2f));
+			float x2 = 1.056f * gaussian(lambda, 599.8f, 37.9f, 31.0f) + 0.362f * gaussian(lambda, 442.0f, 16.0f, 26.7f) - 0.065f * gaussian(lambda, 501.1f, 20.4f, 26.2f);
+			x += transmittance * x2;
+			whiteX += x2;
 			float y2 = 0.821f * gaussian(lambda, 568.8f, 46.9f, 40.5f) + 0.286f * gaussian(lambda, 530.9f, 16.3f, 31.1f);
 			y += transmittance * y2;
-			z += transmittance * (0.217f * gaussian(lambda, 437.0f, 11.8f, 36.0f) + 0.681f * gaussian(lambda, 459.0f, 26.0f, 13.8f));
 			whiteY += y2;
+			float z2 = 1.217f * gaussian(lambda, 437.0f, 11.8f, 36.0f) + 0.681f * gaussian(lambda, 459.0f, 26.0f, 13.8f);
+			z += transmittance * z2;
+			whiteZ += z2;
 		}
-		x /= whiteY;
+		x = (x / whiteX) * 0.95047f;
 		y /= whiteY;
-		z /= whiteY;
-		float r = 3.2406f * x - 1.5372f * y - 0.4986f * z;
-		float g = -0.9689f * x + 1.8758f * y + 0.0415f * z;
-		float b = 0.0557f * x - 0.204f * y + 1.057f * z;
-		int ri = Math.round(r * 255.0f);
-		int gi = Math.round(g * 255.0f);
-		int bi = Math.round(b * 255.0f);
-		int ai = Math.round((1.0f - y) * 255.0f);
+		z = (z / whiteZ) * 1.08883f;
+		float r = Math.clamp(3.2406f * x - 1.5372f * y - 0.4986f * z, 0.0f, 1.0f);
+		float g = Math.clamp(-0.9689f * x + 1.8758f * y + 0.0415f * z, 0.0f, 1.0f);
+		float b = Math.clamp(0.0557f * x - 0.204f * y + 1.057f * z, 0.0f, 1.0f);
+		float a = Math.clamp(1.0f - Math.min(r, Math.min(g, b)), 0.0f, 1.0f);
+		int ri = Math.round(getGammaCorrected(r) * 255.0f);
+		int gi = Math.round(getGammaCorrected(g) * 255.0f);
+		int bi = Math.round(getGammaCorrected(b) * 255.0f);
+		int ai = Math.round(a * 255.0f);
 		return ai << 24 | ri << 16 | gi << 8 | bi;
 	}
 
