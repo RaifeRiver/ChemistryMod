@@ -22,6 +22,7 @@ import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.item.component.MixtureComponent;
 import uk.blazestone.chemistrymod.registry.ChemistryModDataComponents;
 import uk.blazestone.chemistrymod.registry.ChemistryModItems;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.List;
@@ -42,6 +43,7 @@ public class TestTubeItem extends Item {
 		for (MixtureCompound mixtureCompound : mixtureComponent.mixture().mixtureCompounds()) {
 			components.add(Component.literal(mixtureCompound.getFormula()).withStyle(ChatFormatting.GRAY));
 		}
+		components.add(Component.translatable("item." + ChemistryMod.MODID + ".test_tube.temperature", String.format("%.1f", Temperature.kelvinToCelsius(mixtureComponent.mixture().getTemperature()))));
 	}
 
 	@Override
