@@ -29,7 +29,7 @@ public class BeakerBlockEntityRenderer implements BlockEntityRenderer<BeakerBloc
 	@Override
 	public void render(@NotNull BeakerBlockEntity beakerBlockEntity, float partialTick, @NotNull PoseStack poseStack, @NotNull MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
 		Mixture mixture = beakerBlockEntity.getMixture();
-		float volume = mixture.getVolume();
+		float volume = mixture.getTotalMoles();
 		if (volume == 0.0f) {
 			return;
 		}

@@ -29,14 +29,6 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		return mass;
 	}
 
-	public float getVolume() {
-		float volume = 0.0f;
-		for (MixtureCompound mixtureCompound : mixtureCompounds) {
-			volume += mixtureCompound.getVolume(thermalEnergy);
-		}
-		return volume;
-	}
-
 	public float getMaxTransfer(float capacity, float transfer) {
 		float volume = getTotalMoles();
 		if (transfer > 0.0f) {
@@ -137,7 +129,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		float newThermalEnergy;
 		if (transfer < 0.0f) {
 			newMixtureCompounds = new ArrayList<>();
-			float volume = getVolume();
+			float volume = getTotalMoles();
 			float fractionRemoved = transfer / volume;
 			for (MixtureCompound mixtureCompound : mixtureCompounds) {
 				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * fractionRemoved));
@@ -146,7 +138,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		}
 		else {
 			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
-			float volume = other.getVolume();
+			float volume = other.getTotalMoles();
 			newThermalEnergy = thermalEnergy + other.thermalEnergy * transfer / other.getMass();
 			for (MixtureCompound mixtureCompound : other.mixtureCompounds) {
 				boolean found = false;

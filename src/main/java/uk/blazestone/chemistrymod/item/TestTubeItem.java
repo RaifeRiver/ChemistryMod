@@ -104,7 +104,7 @@ public class TestTubeItem extends Item {
 			if (mixtureComponent == null) {
 				return 0.0f;
 			}
-			return Math.round(mixtureComponent.mixture().getVolume() / 0.1f * 11.0f);
+			return Math.round(mixtureComponent.mixture().getTotalMoles() / 0.1f * 11.0f);
 		});
 	}
 

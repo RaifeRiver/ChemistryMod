@@ -77,11 +77,6 @@ public record MixtureCompound(Compound compound, float moles) {
 		return moles * mr;
 	}
 
-	@SuppressWarnings("unused")
-	public float getVolume(float temperature) {
-		return getMass(); // TODO: calculate volume
-	}
-
 	public MixtureCompound withMoles(float m) {
 		if (m == moles) {
 			return this;
