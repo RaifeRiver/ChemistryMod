@@ -130,12 +130,11 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		if (transfer < 0.0f) {
 			newMixtureCompounds = new ArrayList<>();
 			float volume = getVolume();
+			float fractionRemoved = transfer / volume;
 			for (MixtureCompound mixtureCompound : mixtureCompounds) {
-				float compoundVolume = mixtureCompound.getVolume(getTemperature());
-				float volumeFraction = compoundVolume / volume;
-				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * volumeFraction * -transfer));
+				newMixtureCompounds.add(mixtureCompound.withMoleChange(mixtureCompound.moles() * fractionRemoved));
 			}
-			newThermalEnergy = thermalEnergy * (1 + transfer * volume);
+			newThermalEnergy = thermalEnergy * (1.0f + fractionRemoved);
 		}
 		else {
 			newMixtureCompounds = new ArrayList<>(mixtureCompounds);
@@ -322,7 +321,7 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 			}
 		}
 		if (aIndex == bIndex) {
-			if (Math.abs(a.moles() - reactedMoles * 2.0f) < 0.000000001f) {
+			if (Math.abs(a.moles() - reactedMoles * 2.0f) < 0.00000001f) {
 				mixtureCompounds.remove(a);
 			}
 			else {
@@ -330,13 +329,13 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 			}
 		}
 		else {
-			if (Math.abs(a.moles() - reactedMoles) < 0.000000001f) {
+			if (Math.abs(a.moles() - reactedMoles) < 0.00000001f) {
 				mixtureCompounds.remove(a);
 			}
 			else {
 				mixtureCompounds.set(mixtureCompounds.indexOf(a), a.withMoleChange(-reactedMoles));
 			}
-			if (Math.abs(b.moles() - reactedMoles) < 0.000000001f) {
+			if (Math.abs(b.moles() - reactedMoles) < 0.00000001f) {
 				mixtureCompounds.remove(b);
 			}
 			else {
