@@ -1,5 +1,7 @@
 # Chemistry Mod
 
+![Demo image](docs/demo.png)
+
 This is a Minecraft mod adding chemistry with reactions to the game. NOTE: This mod is highly work in progress, features may be limited and saves may be broken by updates, use with caution.
 
 ## Features
