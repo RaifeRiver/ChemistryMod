@@ -7,6 +7,8 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -15,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import uk.blazestone.chemistrymod.chemical.Mixture;
 import uk.blazestone.chemistrymod.registry.ChemistryModBlockEntityTypes;
+import uk.blazestone.chemistrymod.util.Temperature;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.ArrayList;
@@ -71,8 +74,39 @@ public class BeakerBlockEntity extends BlockEntity {
 		if (level == null || level.isClientSide) {
 			return;
 		}
+		float sourceTemperature;
+		BlockState blockUnder = level.getBlockState(worldPosition.below());
+		if (blockUnder.getFluidState().is(FluidTags.LAVA)) {
+			sourceTemperature = 1000.0f;
+		}
+		else if (blockUnder.is(BlockTags.FIRE)) {
+			sourceTemperature = 1000.0f;
+		}
+		else if (blockUnder.is(BlockTags.CAMPFIRES)) {
+			sourceTemperature = 600.0f;
+		}
+		else if (blockUnder.is(BlockTags.ICE)) {
+			sourceTemperature = -20.0f;
+		}
+		else {
+			sourceTemperature = 20.0f;
+		}
+		sourceTemperature = Temperature.celsiusToKelvin(sourceTemperature);
+		float temperatureDifference = sourceTemperature - mMixture.getTemperature();
+		if (temperatureDifference > 0.0f && mMixture.getTemperature() < sourceTemperature) {
+			mMixture = mMixture.withThermalEnergyChange(0.00001f * temperatureDifference);
+			if (mMixture.getTemperature() > sourceTemperature) {
+				mMixture = mMixture.withTemperature(sourceTemperature);
+			}
+		}
+		else if (temperatureDifference < 0.0f && mMixture.getTemperature() > sourceTemperature) {
+			mMixture = mMixture.withThermalEnergyChange(0.00001f * temperatureDifference);
+			if (mMixture.getTemperature() < sourceTemperature) {
+				mMixture = mMixture.withTemperature(sourceTemperature);
+			}
+		}
 		mMixture = mMixture.withUpdate(0.05f);
-		if (mMixture.getTemperature() > 300.0f) {
+		if (Temperature.kelvinToCelsius(mMixture.getTemperature()) > 300.0f) {
 			level.explode(null, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 3.0f, Level.ExplosionInteraction.BLOCK);
 		}
 		updateData();

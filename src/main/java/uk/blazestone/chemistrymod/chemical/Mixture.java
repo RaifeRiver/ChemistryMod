@@ -121,6 +121,14 @@ public record Mixture(List<MixtureCompound> mixtureCompounds, float thermalEnerg
 		return new Mixture(mixtureCompounds, thermalEnergy);
 	}
 
+	public Mixture withThermalEnergyChange(float change) {
+		return withThermalEnergy(thermalEnergy + change);
+	}
+
+	public Mixture withTemperature(float temperature) {
+		return withThermalEnergy(temperature * getHeatCapacity() * getMass());
+	}
+
 	public Mixture withTransfer(Mixture other, float transfer) {
 		if (transfer == 0.0f) {
 			return this;
