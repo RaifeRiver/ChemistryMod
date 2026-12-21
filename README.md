@@ -24,3 +24,6 @@ This is a Minecraft mod adding chemistry with reactions to the game. NOTE: This 
 
 ## Requirements
 Requires Minecraft 1.21.1 with the NeoForge modloader. The server must have an active internet connection for making PubChem API requests to fetch compound data as needed.
+
+## Why I made it
+I made it because I enjoy chemistry and haven't been able to find any even semi-realistic Minecraft chemistry mods.
