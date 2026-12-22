@@ -71,6 +71,37 @@ public class ChemistryModCommand {
 						})
 					)
 				)
+				.then(Commands.literal("fill")
+					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
+						.then(Commands.argument("start_pos", BlockPosArgument.blockPos())
+							.then(Commands.argument("end_pos", BlockPosArgument.blockPos())
+								.requires((source) -> source.hasPermission(2)).executes((context) -> {
+									ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
+									BlockPos startPos = BlockPosArgument.getBlockPos(context, "start_pos");
+									BlockPos endPos = BlockPosArgument.getBlockPos(context, "end_pos");
+									ServerLevel level = context.getSource().getLevel();
+									LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+									if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+										SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+										for (int x = startPos.getX(); x <= endPos.getX(); x++) {
+											for (int y = startPos.getY(); y <= endPos.getY(); y++) {
+												for (int z = startPos.getZ(); z <= endPos.getZ(); z++) {
+													SVONode node = new SVONode();
+													node.setLeafNode(true);
+													node.setFirstChildIndex(1);
+													node.setActive(true);
+													subvoxelChunk.getVerticalChunks()[y / (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)].setNode(x, y % (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), z, node);
+												}
+											}
+										}
+										subvoxelChunk.updateAttachment(level, chunk);
+									}
+									return Command.SINGLE_SUCCESS;
+								})
+							)
+						)
+					)
+				)
 			)
 		);
 	}
