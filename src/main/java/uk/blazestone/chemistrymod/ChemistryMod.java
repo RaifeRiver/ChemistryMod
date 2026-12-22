@@ -66,7 +66,7 @@ public class ChemistryMod {
 	}
 
 	@SubscribeEvent
-	public static void onChunkWatch(ChunkWatchEvent.Watch event) {
+	public static void onChunkWatch(ChunkWatchEvent.Sent event) {
 		LevelChunk chunk = event.getChunk();
 		if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
