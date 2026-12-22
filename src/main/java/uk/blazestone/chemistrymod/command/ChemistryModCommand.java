@@ -7,7 +7,6 @@ import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import uk.blazestone.chemistrymod.ChemistryMod;
@@ -15,6 +14,8 @@ import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 import uk.blazestone.chemistrymod.subvoxel.SVONode;
 import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
 import uk.blazestone.chemistrymod.subvoxel.VerticalSubvoxelChunk;
+
+import java.util.Arrays;
 
 public class ChemistryModCommand {
 	public static void register(RegisterCommandsEvent event) {
@@ -24,7 +25,7 @@ public class ChemistryModCommand {
 					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
 						.executes((context) -> {
 							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
-							Level level = context.getSource().getLevel();
+							ServerLevel level = context.getSource().getLevel();
 							LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
 							if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 								chunk.setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, new SubvoxelChunk((level.getHeight() + 15) / 16));
@@ -53,6 +54,21 @@ public class ChemistryModCommand {
 								return Command.SINGLE_SUCCESS;
 							})
 						)
+					)
+				)
+				.then(Commands.literal("clear_chunk")
+					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
+						.executes((context) -> {
+							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
+							ServerLevel level = context.getSource().getLevel();
+							LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+							if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+								SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+								Arrays.setAll(subvoxelChunk.getVerticalChunks(), (index) -> new VerticalSubvoxelChunk());
+								subvoxelChunk.updateAttachment(level, chunk);
+							}
+							return Command.SINGLE_SUCCESS;
+						})
 					)
 				)
 			)
