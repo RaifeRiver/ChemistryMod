@@ -77,6 +77,30 @@ public class VerticalSubvoxelChunk {
 		return childNode;
 	}
 
+	public SVONode getChildNode(SVONode node, int index) {
+		if (node.isLeafNode()) {
+			return null;
+		}
+		if (node.getFirstChildIndex() == -1) {
+			if (mNodes.length < mNodeCount + 8) {
+				mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
+			}
+			node.setFirstChildIndex(mNodeCount);
+			mNodes[node.getIndex()] = node.pack();
+			for (int i = 0; i < 8; i++) {
+				SVONode childNode = new SVONode();
+				childNode.setFirstChildIndex(-1);
+				mNodes[mNodeCount++] = childNode.pack();
+			}
+		}
+		int absoluteIndex = node.getFirstChildIndex() + index;
+		SVONode childNode = new SVONode();
+		childNode.unpack(mNodes[absoluteIndex]);
+		childNode.setParentNode(node);
+		childNode.setIndex(absoluteIndex);
+		return childNode;
+	}
+
 	public SVONode getNodeBelow(SVONode node) {
 		int depth = 0;
 		int x = 0;

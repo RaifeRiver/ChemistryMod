@@ -17,7 +17,7 @@ import java.util.HashMap;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
 public class SubvoxelSimulator {
-	private static final HashMap<ResourceKey<Level>, ArrayList<ChunkPos>> LOADED_CHUNKS = new HashMap<>();
+	public static final HashMap<ResourceKey<Level>, ArrayList<ChunkPos>> LOADED_CHUNKS = new HashMap<>();
 
 	@SubscribeEvent
 	public static void onChunkLoad(ChunkEvent.Load event) {
