@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -11,11 +12,18 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.MainThreadPayloadHandler;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import uk.blazestone.chemistrymod.command.ChemistryModCommand;
 import uk.blazestone.chemistrymod.datagen.ChemistryModBondTypeProvider;
 import uk.blazestone.chemistrymod.datagen.ChemistryModElementProvider;
+import uk.blazestone.chemistrymod.network.SubvoxelChunkPayload;
 import uk.blazestone.chemistrymod.registry.*;
+import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -49,5 +57,20 @@ public class ChemistryMod {
 	@SubscribeEvent
 	public static void registerCommands(RegisterCommandsEvent event) {
 		ChemistryModCommand.register(event);
+	}
+
+	@SubscribeEvent
+	public static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
+		PayloadRegistrar payloadRegistrar = event.registrar("1");
+		payloadRegistrar.playToClient(SubvoxelChunkPayload.TYPE, SubvoxelChunkPayload.STREAM_CODEC, new MainThreadPayloadHandler<>(SubvoxelChunkPayload::handlePayload));
+	}
+
+	@SubscribeEvent
+	public static void onChunkWatch(ChunkWatchEvent.Watch event) {
+		LevelChunk chunk = event.getChunk();
+		if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+			PacketDistributor.sendToPlayer(event.getPlayer(), new SubvoxelChunkPayload(subvoxelChunk, chunk.getPos()));
+		}
 	}
 }

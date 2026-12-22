@@ -2,6 +2,9 @@ package uk.blazestone.chemistrymod.subvoxel;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 
 import java.util.Arrays;
 import java.util.stream.LongStream;
@@ -11,6 +14,12 @@ public class VerticalSubvoxelChunk {
 			Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("nodes").forGetter(VerticalSubvoxelChunk::getNodes),
 			Codec.INT.fieldOf("node_count").forGetter(VerticalSubvoxelChunk::getNodeCount)
 	).apply(instance, VerticalSubvoxelChunk::new));
+
+	public static final StreamCodec<ByteBuf, VerticalSubvoxelChunk> STREAM_CODEC = StreamCodec.composite(
+			ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()).map((list) -> list.stream().mapToLong(Long::longValue).toArray(), (array) -> Arrays.stream(array).boxed().toList()), VerticalSubvoxelChunk::getNodes,
+			ByteBufCodecs.INT, VerticalSubvoxelChunk::getNodeCount,
+			VerticalSubvoxelChunk::new
+	);
 
 	public static final int SUBVOXELS_PER_VOXEL = 4;
 

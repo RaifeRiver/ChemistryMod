@@ -6,8 +6,9 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
@@ -24,7 +25,7 @@ public class ChemistryModCommand {
 						.executes((context) -> {
 							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
 							Level level = context.getSource().getLevel();
-							ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+							LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
 							if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 								chunk.setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, new SubvoxelChunk((level.getHeight() + 15) / 16));
 							}
@@ -38,8 +39,8 @@ public class ChemistryModCommand {
 							.executes((context) -> {
 								ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
 								BlockPos blockPos = BlockPosArgument.getBlockPos(context, "subvoxel_pos");
-								Level level = context.getSource().getLevel();
-								ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+								ServerLevel level = context.getSource().getLevel();
+								LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
 								if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 									SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 									SVONode node = new SVONode();
@@ -47,7 +48,7 @@ public class ChemistryModCommand {
 									node.setFirstChildIndex(1);
 									node.setActive(true);
 									subvoxelChunk.getVerticalChunks()[blockPos.getY() / (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)].setNode(blockPos.getX(), blockPos.getY() % (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), blockPos.getZ(), node);
-									chunk.setUnsaved(true);
+									subvoxelChunk.updateAttachment(level, chunk);
 								}
 								return Command.SINGLE_SUCCESS;
 							})

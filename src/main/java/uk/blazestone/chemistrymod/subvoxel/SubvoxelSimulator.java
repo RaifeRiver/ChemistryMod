@@ -4,7 +4,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -84,7 +84,7 @@ public class SubvoxelSimulator {
 			return;
 		}
 		for (ChunkPos chunkPos : loadedChunks) {
-			ChunkAccess chunk = level.getChunk(chunkPos.x, chunkPos.z);
+			LevelChunk chunk = level.getChunk(chunkPos.x, chunkPos.z);
 			if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 				continue;
 			}
@@ -95,7 +95,7 @@ public class SubvoxelSimulator {
 				changed |= simulateNode(verticalChunk, verticalChunk.getRootNode());
 			}
 			if (changed) {
-				chunk.setUnsaved(true);
+				subvoxelChunk.updateAttachment(level, chunk);
 			}
 		}
 	}
