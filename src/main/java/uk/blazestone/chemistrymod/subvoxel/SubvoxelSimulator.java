@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -39,7 +40,7 @@ public class SubvoxelSimulator {
 		});
 	}
 
-	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node) {
+	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node, LevelChunk chunk) {
 		if (!node.isActive()) {
 			return false;
 		}
@@ -52,16 +53,19 @@ public class SubvoxelSimulator {
 			BlockPos nodePos = verticalChunk.getNodePos(node);
 			if (nodePos.getY() == 0) {
 				if (verticalChunkIndex > 0) {
-					VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
-					BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
-					SVONode belowNode = belowVerticalChunk.getNode(belowPos);
-					if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
-						belowVerticalChunk.setNode(belowPos, node);
-						SVONode newNode = new SVONode();
-						newNode.setLeafNode(true);
-						newNode.setFirstChildIndex(0);
-						verticalChunk.setNode(nodePos, newNode);
-						changed = true;
+					BlockState belowBlockState = chunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, verticalChunkIndex * 16 - 1 + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
+					if (belowBlockState.isAir()) {
+						VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
+						BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
+						SVONode belowNode = belowVerticalChunk.getNode(belowPos);
+						if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
+							belowVerticalChunk.setNode(belowPos, node);
+							SVONode newNode = new SVONode();
+							newNode.setLeafNode(true);
+							newNode.setFirstChildIndex(0);
+							verticalChunk.setNode(nodePos, newNode);
+							changed = true;
+						}
 					}
 				}
 			}
@@ -69,12 +73,21 @@ public class SubvoxelSimulator {
 				BlockPos belowPos = nodePos.below();
 				SVONode belowNode = verticalChunk.getNode(belowPos);
 				if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
-					verticalChunk.setNode(belowPos, node);
-					SVONode newNode = new SVONode();
-					newNode.setLeafNode(true);
-					newNode.setFirstChildIndex(0);
-					verticalChunk.setNode(nodePos, newNode);
-					changed = true;
+					boolean canFall = true;
+					if (belowPos.getY() % VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL == VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1) {
+						BlockState belowBlockState = chunk.getBlockState(new BlockPos(belowPos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, verticalChunkIndex * 16 + belowPos.getY() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), belowPos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
+						if (!belowBlockState.isAir()) {
+							canFall = false;
+						}
+					}
+					if (canFall) {
+						verticalChunk.setNode(belowPos, node);
+						SVONode newNode = new SVONode();
+						newNode.setLeafNode(true);
+						newNode.setFirstChildIndex(0);
+						verticalChunk.setNode(nodePos, newNode);
+						changed = true;
+					}
 				}
 			}
 		}
@@ -85,7 +98,7 @@ public class SubvoxelSimulator {
 				childNode.unpack(verticalChunk.getNodes()[index]);
 				childNode.setIndex(index);
 				childNode.setParentNode(node);
-				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode);
+				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode, chunk);
 			}
 		}
 		return changed;
@@ -109,7 +122,7 @@ public class SubvoxelSimulator {
 			VerticalSubvoxelChunk[] verticalChunks = subvoxelChunk.getVerticalChunks();
 			boolean changed = false;
 			for (int i = 0; i < verticalChunks.length; i++) {
-				changed |= simulateNode(verticalChunks, i, verticalChunks[i].getRootNode());
+				changed |= simulateNode(verticalChunks, i, verticalChunks[i].getRootNode(), chunk);
 			}
 			if (changed) {
 				subvoxelChunk.updateAttachment(level, chunk);
