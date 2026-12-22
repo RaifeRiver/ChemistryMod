@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -86,6 +87,12 @@ public class SubvoxelRenderer {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk[] verticalSubvoxelChunks = subvoxelChunk.getVerticalChunks();
 			for (int i = 0; i < verticalSubvoxelChunks.length; i++) {
+				double x = chunkPos.x * 16.0f;
+				double y = i * 16.0f + chunk.getMinBuildHeight();
+				double z = chunkPos.z * 16.0f;
+				if (!event.getFrustum().isVisible(new AABB(x, y, z, x + 16.0f, y + 16.0f, z + 16.0f))) {
+					continue;
+				}
 				if (subvoxelMeshes[i] == null) {
 					subvoxelMeshes[i] = new SubvoxelMesh();
 					subvoxelMeshes[i].generateMesh(verticalSubvoxelChunks[i]);
@@ -93,9 +100,6 @@ public class SubvoxelRenderer {
 				VertexBuffer vertexBuffer = subvoxelMeshes[i].getVertexBuffer();
 				if (vertexBuffer != null) {
 					poseStack.pushPose();
-					double x = chunkPos.x * 16.0f;
-					double y = i * 16.0f + chunk.getMinBuildHeight();
-					double z = chunkPos.z * 16.0f;
 					poseStack.translate(x, y, z);
 					subvoxelMeshes[i].sortQuads(cameraPosition.x - x, cameraPosition.y - y, cameraPosition.z - z);
 					vertexBuffer.bind();
