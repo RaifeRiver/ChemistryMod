@@ -23,7 +23,7 @@ public class ChemistryModCommand {
 			.then(Commands.literal("subvoxel")
 				.then(Commands.literal("create_attachment")
 					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
-						.executes((context) -> {
+						.requires((source) -> source.hasPermission(2)).executes((context) -> {
 							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
 							ServerLevel level = context.getSource().getLevel();
 							LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
@@ -37,7 +37,7 @@ public class ChemistryModCommand {
 				.then(Commands.literal("set_subvoxel")
 					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
 						.then(Commands.argument("subvoxel_pos", BlockPosArgument.blockPos())
-							.executes((context) -> {
+							.requires((source) -> source.hasPermission(2)).executes((context) -> {
 								ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
 								BlockPos blockPos = BlockPosArgument.getBlockPos(context, "subvoxel_pos");
 								ServerLevel level = context.getSource().getLevel();
@@ -58,7 +58,7 @@ public class ChemistryModCommand {
 				)
 				.then(Commands.literal("clear_chunk")
 					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
-						.executes((context) -> {
+						.requires((source) -> source.hasPermission(2)).executes((context) -> {
 							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
 							ServerLevel level = context.getSource().getLevel();
 							LevelChunk chunk = level.getChunk(chunkPos.x(), chunkPos.z());
