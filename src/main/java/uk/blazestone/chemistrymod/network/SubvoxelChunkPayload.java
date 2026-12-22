@@ -6,9 +6,11 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.NotNull;
 import uk.blazestone.chemistrymod.ChemistryMod;
+import uk.blazestone.chemistrymod.client.render.SubvoxelRenderer;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
 
@@ -27,6 +29,16 @@ public record SubvoxelChunkPayload(SubvoxelChunk subvoxelChunk, ChunkPos chunkPo
 	}
 
 	public void handlePayload(IPayloadContext payloadContext) {
-		payloadContext.player().level().getChunk(chunkPos.x, chunkPos.z).setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, subvoxelChunk);
+		Level level = payloadContext.player().level();
+		level.getChunk(chunkPos.x, chunkPos.z).setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, subvoxelChunk);
+		SubvoxelRenderer.SUBVOXEL_MESHES.computeIfPresent(chunkPos, (key, value) -> {
+			for (int i = 0; i < value.length; i++) {
+				if (value[i] != null) {
+					value[i].close();
+					value[i] = null;
+				}
+			}
+			return value;
+		});
 	}
 }
