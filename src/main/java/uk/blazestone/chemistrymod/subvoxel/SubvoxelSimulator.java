@@ -1,5 +1,6 @@
 package uk.blazestone.chemistrymod.subvoxel;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -38,28 +39,44 @@ public class SubvoxelSimulator {
 		});
 	}
 
-	private static boolean simulateNode(VerticalSubvoxelChunk verticalChunk, SVONode node) {
+	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node) {
 		if (!node.isActive()) {
 			return false;
 		}
+		VerticalSubvoxelChunk verticalChunk = verticalChunks[verticalChunkIndex];
+		boolean changed = false;
 		if (node.isLeafNode()) {
 			if (node.getFirstChildIndex() == 0) {
 				return false;
 			}
-			SVONode nodeBelow = verticalChunk.getNodeBelow(node);
-			if (nodeBelow == null) {
-				return false;
+			BlockPos nodePos = verticalChunk.getNodePos(node);
+			if (nodePos.getY() == 0) {
+				if (verticalChunkIndex > 0) {
+					VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
+					BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
+					SVONode belowNode = belowVerticalChunk.getNode(belowPos);
+					if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
+						belowVerticalChunk.setNode(belowPos, node);
+						SVONode newNode = new SVONode();
+						newNode.setLeafNode(true);
+						newNode.setFirstChildIndex(0);
+						verticalChunk.setNode(nodePos, newNode);
+						changed = true;
+					}
+				}
 			}
-			nodeBelow.setLeafNode(true);
-			nodeBelow.setFirstChildIndex(1);
-			nodeBelow.setActive(true);
-			SVONode nodeBelowParent = nodeBelow.getParentNode();
-			verticalChunk.setChildNode(nodeBelowParent, nodeBelow.getIndex() - nodeBelowParent.getFirstChildIndex(), nodeBelow);
-			SVONode newNode = new SVONode();
-			newNode.setLeafNode(true);
-			newNode.setFirstChildIndex(0);
-			verticalChunk.replaceNode(node, newNode);
-			System.out.println("Moving down");
+			else {
+				BlockPos belowPos = nodePos.below();
+				SVONode belowNode = verticalChunk.getNode(belowPos);
+				if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
+					verticalChunk.setNode(belowPos, node);
+					SVONode newNode = new SVONode();
+					newNode.setLeafNode(true);
+					newNode.setFirstChildIndex(0);
+					verticalChunk.setNode(nodePos, newNode);
+					changed = true;
+				}
+			}
 		}
 		else if (node.getFirstChildIndex() != -1) {
 			for (int i = 0; i < 8; i++) {
@@ -68,15 +85,15 @@ public class SubvoxelSimulator {
 				childNode.unpack(verticalChunk.getNodes()[index]);
 				childNode.setIndex(index);
 				childNode.setParentNode(node);
-				simulateNode(verticalChunk, childNode);
+				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode);
 			}
 		}
-		return true;
+		return changed;
 	}
 
 	@SubscribeEvent
 	public static void onLevelTick(LevelTickEvent.Post event) {
-		if (!(event.getLevel() instanceof ServerLevel level)) {
+		if (!(event.getLevel() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) {
 			return;
 		}
 		ArrayList<ChunkPos> loadedChunks = LOADED_CHUNKS.get(level.dimension());
@@ -91,8 +108,8 @@ public class SubvoxelSimulator {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk[] verticalChunks = subvoxelChunk.getVerticalChunks();
 			boolean changed = false;
-			for (VerticalSubvoxelChunk verticalChunk : verticalChunks) {
-				changed |= simulateNode(verticalChunk, verticalChunk.getRootNode());
+			for (int i = 0; i < verticalChunks.length; i++) {
+				changed |= simulateNode(verticalChunks, i, verticalChunks[i].getRootNode());
 			}
 			if (changed) {
 				subvoxelChunk.updateAttachment(level, chunk);

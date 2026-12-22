@@ -3,6 +3,7 @@ package uk.blazestone.chemistrymod.subvoxel;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -101,56 +102,6 @@ public class VerticalSubvoxelChunk {
 		return childNode;
 	}
 
-	public SVONode getNodeBelow(SVONode node) {
-		int depth = 0;
-		int x = 0;
-		int y = 0;
-		int z = 0;
-		SVONode parentNode = node;
-		while (parentNode != null && parentNode.getParentNode() != null) {
-			SVONode parentParentNode = parentNode.getParentNode();
-			int relativePosition = parentNode.getIndex() - parentParentNode.getFirstChildIndex();
-			x |= (relativePosition & 1) == 1 ? 1 << depth : 0;
-			y |= (relativePosition >> 1 & 1) == 1 ? 1 << depth : 0;
-			z |= (relativePosition >> 2 & 1) == 1 ? 1 << depth : 0;
-			parentNode = parentParentNode;
-			depth++;
-		}
-		if (--y < 0) {
-			return null;
-		}
-		int currentX = 0;
-		int currentY = 0;
-		int currentZ = 0;
-		SVONode childNode = parentNode;
-		while (depth > 0) {
-			depth--;
-			int newX = currentX | (1 << depth);
-			int newY = currentY | (1 << depth);
-			int newZ = currentZ | (1 << depth);
-			int childX = 0;
-			if (x >= newX) {
-				childX = 1;
-				currentX = newX;
-			}
-			int childY = 0;
-			if (y >= newY) {
-				childY = 1;
-				currentY = newY;
-			}
-			int childZ = 0;
-			if (z >= newZ) {
-				childZ = 1;
-				currentZ = newZ;
-			}
-			childNode = getChildNode(childNode, childX, childY, childZ);
-			if (childNode == null) {
-				return null;
-			}
-		}
-		return childNode;
-	}
-
 	public void setChildNode(SVONode parent, int childIndex, SVONode node) {
 		if (parent.getFirstChildIndex() == -1) {
 			if (mNodes.length < mNodeCount + 8) {
@@ -214,7 +165,69 @@ public class VerticalSubvoxelChunk {
 		}
 	}
 
-	public void replaceNode(SVONode oldNode, SVONode newNode) {
-		mNodes[oldNode.getIndex()] = newNode.pack();
+	public void setNode(BlockPos pos, SVONode node) {
+		setNode(pos.getX(), pos.getY(), pos.getZ(), node);
+	}
+
+	public BlockPos getNodePos(SVONode node) {
+		int depth = 0;
+		int x = 0;
+		int y = 0;
+		int z = 0;
+		SVONode parentNode = node;
+		while (parentNode != null && parentNode.getParentNode() != null) {
+			SVONode parentParentNode = parentNode.getParentNode();
+			int relativePosition = parentNode.getIndex() - parentParentNode.getFirstChildIndex();
+			x |= (relativePosition & 1) == 1 ? 1 << depth : 0;
+			y |= (relativePosition >> 1 & 1) == 1 ? 1 << depth : 0;
+			z |= (relativePosition >> 2 & 1) == 1 ? 1 << depth : 0;
+			parentNode = parentParentNode;
+			depth++;
+		}
+		int targetDepth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16);
+		if (depth < targetDepth) {
+			x <<= targetDepth - depth;
+			y <<= targetDepth - depth;
+			z <<= targetDepth - depth;
+		}
+		return new BlockPos(x, y, z);
+	}
+
+	public SVONode getNode(BlockPos pos) {
+		int x = pos.getX();
+		int y = pos.getY();
+		int z = pos.getZ();
+		int currentX = 0;
+		int currentY = 0;
+		int currentZ = 0;
+		SVONode childNode = getRootNode();
+		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16) + 1;
+		while (depth > 0) {
+			depth--;
+			int newX = currentX | (1 << depth);
+			int newY = currentY | (1 << depth);
+			int newZ = currentZ | (1 << depth);
+			int childX = 0;
+			if (x >= newX) {
+				childX = 1;
+				currentX = newX;
+			}
+			int childY = 0;
+			if (y >= newY) {
+				childY = 1;
+				currentY = newY;
+			}
+			int childZ = 0;
+			if (z >= newZ) {
+				childZ = 1;
+				currentZ = newZ;
+			}
+			childNode = getChildNode(childNode, childX, childY, childZ);
+			if (childNode == null) {
+				return null;
+			}
+		}
+		childNode.setLeafNode(true);
+		return childNode;
 	}
 }
