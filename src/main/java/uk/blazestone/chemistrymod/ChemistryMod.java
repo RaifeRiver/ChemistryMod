@@ -10,7 +10,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
+import uk.blazestone.chemistrymod.command.ChemistryModCommand;
 import uk.blazestone.chemistrymod.datagen.ChemistryModBondTypeProvider;
 import uk.blazestone.chemistrymod.datagen.ChemistryModElementProvider;
 import uk.blazestone.chemistrymod.registry.*;
@@ -25,6 +27,7 @@ public class ChemistryMod {
 	public static final Logger LOGGER = LogUtils.getLogger();
 
 	public ChemistryMod(IEventBus modEventBus) {
+		ChemistryModAttachmentTypes.ATTACHMENT_TYPES.register(modEventBus);
 		ChemistryModBlocks.BLOCKS.register(modEventBus);
 		ChemistryModBlockEntityTypes.BLOCK_ENTITY_TYPES.register(modEventBus);
 		ChemistryModDataComponents.DATA_COMPONENTS.register(modEventBus);
@@ -41,5 +44,10 @@ public class ChemistryMod {
 
 		generator.addProvider(true, new ChemistryModBondTypeProvider(output, lookupProvider, existingFileHelper));
 		generator.addProvider(true, new ChemistryModElementProvider(output, lookupProvider, existingFileHelper));
+	}
+
+	@SubscribeEvent
+	public static void registerCommands(RegisterCommandsEvent event) {
+		ChemistryModCommand.register(event);
 	}
 }

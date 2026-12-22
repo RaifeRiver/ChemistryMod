@@ -1,0 +1,60 @@
+package uk.blazestone.chemistrymod.command;
+
+import com.mojang.brigadier.Command;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ColumnPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import uk.blazestone.chemistrymod.ChemistryMod;
+import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
+import uk.blazestone.chemistrymod.subvoxel.SVONode;
+import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
+import uk.blazestone.chemistrymod.subvoxel.VerticalSubvoxelChunk;
+
+public class ChemistryModCommand {
+	public static void register(RegisterCommandsEvent event) {
+		event.getDispatcher().register(Commands.literal(ChemistryMod.MODID)
+			.then(Commands.literal("subvoxel")
+				.then(Commands.literal("create_attachment")
+					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
+						.executes((context) -> {
+							ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
+							Level level = context.getSource().getLevel();
+							ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+							if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+								chunk.setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, new SubvoxelChunk((level.getHeight() + 15) / 16));
+							}
+							return Command.SINGLE_SUCCESS;
+						})
+					)
+				)
+				.then(Commands.literal("set_subvoxel")
+					.then(Commands.argument("chunk_pos", ColumnPosArgument.columnPos())
+						.then(Commands.argument("subvoxel_pos", BlockPosArgument.blockPos())
+							.executes((context) -> {
+								ColumnPos chunkPos = ColumnPosArgument.getColumnPos(context, "chunk_pos");
+								BlockPos blockPos = BlockPosArgument.getBlockPos(context, "subvoxel_pos");
+								Level level = context.getSource().getLevel();
+								ChunkAccess chunk = level.getChunk(chunkPos.x(), chunkPos.z());
+								if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+									SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+									SVONode node = new SVONode();
+									node.setLeafNode(true);
+									node.setFirstChildIndex(1);
+									node.setActive(true);
+									subvoxelChunk.getVerticalChunks()[blockPos.getY() / (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)].setNode(blockPos.getX(), blockPos.getY() % (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), blockPos.getZ(), node);
+									chunk.setUnsaved(true);
+								}
+								return Command.SINGLE_SUCCESS;
+							})
+						)
+					)
+				)
+			)
+		);
+	}
+}
