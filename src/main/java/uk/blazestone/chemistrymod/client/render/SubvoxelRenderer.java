@@ -70,6 +70,10 @@ public class SubvoxelRenderer {
 		if (level == null) {
 			return;
 		}
+		ArrayList<ChunkPos> loadedChunks = LOADED_CHUNKS.get(level.dimension());
+		if (loadedChunks == null) {
+			return;
+		}
 		PoseStack poseStack = event.getPoseStack();
 		poseStack.pushPose();
 		Vec3 cameraPosition = event.getCamera().getPosition();
@@ -78,7 +82,7 @@ public class SubvoxelRenderer {
 		RenderSystem.depthMask(false);
 		RenderSystem.setShader(GameRenderer::getPositionColorShader);
 		RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-		for (ChunkPos chunkPos : LOADED_CHUNKS.get(level.dimension())) {
+		for (ChunkPos chunkPos : loadedChunks) {
 			LevelChunk chunk = level.getChunk(chunkPos.x, chunkPos.z);
 			if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 				continue;

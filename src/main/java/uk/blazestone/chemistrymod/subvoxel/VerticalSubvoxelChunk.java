@@ -59,16 +59,7 @@ public class VerticalSubvoxelChunk {
 			return null;
 		}
 		if (node.getFirstChildIndex() == -1) {
-			if (mNodes.length < mNodeCount + 8) {
-				mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
-			}
-			node.setFirstChildIndex(mNodeCount);
-			mNodes[node.getIndex()] = node.pack();
-			for (int i = 0; i < 8; i++) {
-				SVONode childNode = new SVONode();
-				childNode.setFirstChildIndex(-1);
-				mNodes[mNodeCount++] = childNode.pack();
-			}
+			return null;
 		}
 		int index = node.getChildIndex(x, y, z);
 		SVONode childNode = new SVONode();
@@ -83,16 +74,7 @@ public class VerticalSubvoxelChunk {
 			return null;
 		}
 		if (node.getFirstChildIndex() == -1) {
-			if (mNodes.length < mNodeCount + 8) {
-				mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
-			}
-			node.setFirstChildIndex(mNodeCount);
-			mNodes[node.getIndex()] = node.pack();
-			for (int i = 0; i < 8; i++) {
-				SVONode childNode = new SVONode();
-				childNode.setFirstChildIndex(-1);
-				mNodes[mNodeCount++] = childNode.pack();
-			}
+			return null;
 		}
 		int absoluteIndex = node.getFirstChildIndex() + index;
 		SVONode childNode = new SVONode();
@@ -152,6 +134,18 @@ public class VerticalSubvoxelChunk {
 				childZ = 1;
 				currentZ = newZ;
 			}
+			if (parentNode.getFirstChildIndex() == -1) {
+				if (mNodes.length < mNodeCount + 8) {
+					mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
+				}
+				parentNode.setFirstChildIndex(mNodeCount);
+				mNodes[parentNode.getIndex()] = parentNode.pack();
+				for (int i = 0; i < 8; i++) {
+					SVONode childNode = new SVONode();
+					childNode.setFirstChildIndex(-1);
+					mNodes[mNodeCount++] = childNode.pack();
+				}
+			}
 			parentNode = getChildNode(parentNode, childX, childY, childZ);
 			depth--;
 		}
@@ -193,7 +187,7 @@ public class VerticalSubvoxelChunk {
 		return new BlockPos(x, y, z);
 	}
 
-	public SVONode getNode(BlockPos pos) {
+	public SVONode getNode(BlockPos pos, int targetDepth) {
 		int x = pos.getX();
 		int y = pos.getY();
 		int z = pos.getZ();
@@ -202,7 +196,7 @@ public class VerticalSubvoxelChunk {
 		int currentZ = 0;
 		SVONode childNode = getRootNode();
 		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16) + 1;
-		while (depth > 0) {
+		while (depth > targetDepth) {
 			depth--;
 			int newX = currentX | (1 << depth);
 			int newY = currentY | (1 << depth);
@@ -227,7 +221,25 @@ public class VerticalSubvoxelChunk {
 				return null;
 			}
 		}
-		childNode.setLeafNode(true);
+		if (depth == 0) {
+			childNode.setLeafNode(true);
+		}
 		return childNode;
+	}
+
+	public SVONode getNode(BlockPos pos) {
+		return getNode(pos, 0);
+	}
+
+	public void updateNode(SVONode node) {
+		mNodes[node.getIndex()] = node.pack();
+		if (node.isActive()) {
+			SVONode parentNode = node.getParentNode();
+			while (parentNode != null) {
+				parentNode.setActive(true);
+				mNodes[parentNode.getIndex()] = parentNode.pack();
+				parentNode = parentNode.getParentNode();
+			}
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package uk.blazestone.chemistrymod.subvoxel;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import uk.blazestone.chemistrymod.ChemistryMod;
@@ -46,7 +48,7 @@ public class SubvoxelSimulator {
 	}
 
 	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node, LevelChunk chunk) {
-		if (!node.isActive()) {
+		if (node == null || !node.isActive()) {
 			return false;
 		}
 		VerticalSubvoxelChunk verticalChunk = verticalChunks[verticalChunkIndex];
@@ -76,7 +78,7 @@ public class SubvoxelSimulator {
 			else {
 				BlockPos belowPos = nodePos.below();
 				SVONode belowNode = verticalChunk.getNode(belowPos);
-				if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
+				if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
 					if (isEmpty(belowPos, verticalChunkIndex, chunk)) {
 						verticalChunk.setNode(belowPos, node);
 						SVONode newNode = new SVONode();
@@ -87,14 +89,23 @@ public class SubvoxelSimulator {
 					}
 				}
 			}
+			if (!changed) {
+				node.setActive(false);
+				verticalChunk.setNode(nodePos, node);
+			}
+			else {
+				for (Direction direction : Direction.values()) {
+					SVONode adjacentNode = verticalChunk.getNode(nodePos.relative(direction));
+					if (adjacentNode != null && adjacentNode.getFirstChildIndex() == 1) {
+						adjacentNode.setActive(true);
+						verticalChunk.updateNode(adjacentNode);
+					}
+				}
+			}
 		}
 		else if (node.getFirstChildIndex() != -1) {
 			for (int i = 0; i < 8; i++) {
-				int index = node.getFirstChildIndex() + i;
-				SVONode childNode = new SVONode();
-				childNode.unpack(verticalChunk.getNodes()[index]);
-				childNode.setIndex(index);
-				childNode.setParentNode(node);
+				SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, i);
 				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode, chunk);
 			}
 		}
@@ -124,6 +135,45 @@ public class SubvoxelSimulator {
 			if (changed) {
 				subvoxelChunk.updateAttachment(level, chunk);
 			}
+		}
+	}
+
+	private static void setActive(VerticalSubvoxelChunk verticalChunk, SVONode node) {
+		if (node == null) {
+			return;
+		}
+		node.setActive(true);
+		verticalChunk.updateNode(node);
+		if (!node.isLeafNode() && node.getFirstChildIndex() != -1) {
+			for (int i = 0; i < 8; i++) {
+				SVONode childNode = verticalChunk.getChildNode(node, i);
+				setActive(verticalChunk, childNode);
+			}
+		}
+	}
+
+	private static void setBlockActive(BlockPos blockPos, ServerLevel level) {
+		LevelChunk chunk = level.getChunkAt(blockPos);
+		if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+			VerticalSubvoxelChunk verticalSubvoxelChunk = subvoxelChunk.getVerticalChunks()[(blockPos.getY() - chunk.getMinBuildHeight()) / 16];
+			BlockPos nodePos = new BlockPos(blockPos.getX() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, blockPos.getY() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, blockPos.getZ() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
+			int depth = Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
+			SVONode node = verticalSubvoxelChunk.getNode(nodePos, depth);
+			setActive(verticalSubvoxelChunk, node);
+			subvoxelChunk.updateAttachment(level, chunk);
+		}
+	}
+
+	@SubscribeEvent
+	public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
+		if (!(event.getLevel() instanceof ServerLevel level)) {
+			return;
+		}
+		BlockPos updatePos = event.getPos();
+		setBlockActive(updatePos, level);
+		for (Direction direction : Direction.values()) {
+			setBlockActive(updatePos.relative(direction), level);
 		}
 	}
 }

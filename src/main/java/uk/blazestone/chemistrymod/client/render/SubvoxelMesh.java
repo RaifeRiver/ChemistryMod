@@ -41,6 +41,9 @@ public class SubvoxelMesh {
 	}
 
 	private void generateNodeMesh(BufferBuilder bufferBuilder, int depth, int x, int y, int z, VerticalSubvoxelChunk subvoxelChunk, SVONode node) {
+		if (node == null) {
+			return;
+		}
 		if (!node.isLeafNode()) {
 			if (node.getFirstChildIndex() != -1) {
 				depth--;
