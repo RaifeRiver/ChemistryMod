@@ -66,11 +66,18 @@ public class SubvoxelSimulator {
 				blockState = offsetChunk.getBlockState(blockPos);
 			}
 		}
+		if (blockState == null || blockState.isAir()) {
+			return true;
+		}
+		BlockPos worldBlockPos = blockPos.offset(chunkPos.x * 16, 0, chunkPos.z * 16);
+		if (blockState.isCollisionShapeFullBlock(level, worldBlockPos)) {
+			return false;
+		}
 		double scale = 1.0 / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL;
 		double startX = Math.floorMod(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
 		double startY = (nodePos.getY() % VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
 		double startZ = Math.floorMod(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
-		return blockState != null && !Shapes.joinIsNotEmpty(blockState.getCollisionShape(level, blockPos.offset(chunkPos.x * 16, 0, chunkPos.z * 16)), Shapes.create(startX, startY, startZ, startX + scale, startY + scale, startZ + scale), BooleanOp.AND);
+		return !Shapes.joinIsNotEmpty(blockState.getCollisionShape(level, worldBlockPos), Shapes.create(startX, startY, startZ, startX + scale, startY + scale, startZ + scale), BooleanOp.AND);
 	}
 
 	private static void setNode(BlockPos nodePos, SVONode node, VerticalSubvoxelChunk[] subvoxelChunks, int verticalChunkIndex, LevelChunk chunk) {
