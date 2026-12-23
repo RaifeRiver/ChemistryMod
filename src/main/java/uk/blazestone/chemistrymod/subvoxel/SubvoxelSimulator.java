@@ -149,11 +149,18 @@ public class SubvoxelSimulator {
 				verticalChunk.setNode(nodePos, node);
 			}
 			else {
-				for (Direction direction : Direction.values()) {
-					SVONode adjacentNode = verticalChunk.getNode(nodePos.relative(direction));
-					if (adjacentNode != null && adjacentNode.getFirstChildIndex() == 1) {
-						adjacentNode.setActive(true);
-						verticalChunk.updateNode(adjacentNode);
+				for (int x = -1; x <= 1; x++) {
+					for (int y = -1; y <= 1; y++) {
+						for (int z = -1; z <= 1; z++) {
+							if (x == 0 && y == 0 && z == 0){
+								continue;
+							}
+							SVONode adjacentNode = verticalChunk.getNode(nodePos.offset(x, y, z));
+							if (adjacentNode != null && adjacentNode.getFirstChildIndex() == 1) {
+								adjacentNode.setActive(true);
+								verticalChunk.updateNode(adjacentNode);
+							}
+						}
 					}
 				}
 			}
