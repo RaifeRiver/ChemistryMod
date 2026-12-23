@@ -7,12 +7,14 @@ import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 import uk.blazestone.chemistrymod.subvoxel.SVONode;
 import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
+import uk.blazestone.chemistrymod.subvoxel.SubvoxelSimulator;
 import uk.blazestone.chemistrymod.subvoxel.VerticalSubvoxelChunk;
 
 import java.util.Arrays;
@@ -54,6 +56,20 @@ public class ChemistryModCommand {
 								SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 								Arrays.setAll(subvoxelChunk.getVerticalChunks(), (index) -> new VerticalSubvoxelChunk());
 								subvoxelChunk.updateAttachment(level, chunk);
+							}
+							return Command.SINGLE_SUCCESS;
+						})
+					)
+					.then(Commands.literal("all")
+						.requires((source) -> source.hasPermission(2)).executes((context) -> {
+							ServerLevel level = context.getSource().getLevel();
+							for (ChunkPos chunkPos : SubvoxelSimulator.LOADED_CHUNKS.get(level.dimension())) {
+								LevelChunk chunk = level.getChunk(chunkPos.x, chunkPos.z);
+								if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+									SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+									Arrays.setAll(subvoxelChunk.getVerticalChunks(), (index) -> new VerticalSubvoxelChunk());
+									subvoxelChunk.updateAttachment(level, chunk);
+								}
 							}
 							return Command.SINGLE_SUCCESS;
 						})

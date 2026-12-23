@@ -23,6 +23,7 @@ public class VerticalSubvoxelChunk {
 	);
 
 	public static final int SUBVOXELS_PER_VOXEL = 4;
+	public static final int SUBVOXELS_PER_CHUNK_LENGTH = SUBVOXELS_PER_VOXEL * 16;
 
 	private long[] mNodes;
 	private int mNodeCount;
@@ -187,10 +188,7 @@ public class VerticalSubvoxelChunk {
 		return new BlockPos(x, y, z);
 	}
 
-	public SVONode getNode(BlockPos pos, int targetDepth) {
-		int x = pos.getX();
-		int y = pos.getY();
-		int z = pos.getZ();
+	public SVONode getNode(int x, int y, int z, int targetDepth) {
 		int currentX = 0;
 		int currentY = 0;
 		int currentZ = 0;
@@ -225,6 +223,14 @@ public class VerticalSubvoxelChunk {
 			childNode.setLeafNode(true);
 		}
 		return childNode;
+	}
+
+	public SVONode getNode(int x, int y, int z) {
+		return getNode(x, y, z, 0);
+	}
+
+	public SVONode getNode(BlockPos pos, int targetDepth) {
+		return getNode(pos.getX(), pos.getY(), pos.getZ(), targetDepth);
 	}
 
 	public SVONode getNode(BlockPos pos) {
