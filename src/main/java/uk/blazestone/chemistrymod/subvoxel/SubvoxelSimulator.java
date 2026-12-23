@@ -40,6 +40,11 @@ public class SubvoxelSimulator {
 		});
 	}
 
+	private static boolean isEmpty(BlockPos nodePos, int verticalChunkIndex, LevelChunk chunk) {
+		BlockState blockState = chunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, nodePos.getY() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + verticalChunkIndex * 16 + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
+		return blockState.isAir();
+	}
+
 	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node, LevelChunk chunk) {
 		if (!node.isActive()) {
 			return false;
@@ -53,8 +58,7 @@ public class SubvoxelSimulator {
 			BlockPos nodePos = verticalChunk.getNodePos(node);
 			if (nodePos.getY() == 0) {
 				if (verticalChunkIndex > 0) {
-					BlockState belowBlockState = chunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, verticalChunkIndex * 16 - 1 + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
-					if (belowBlockState.isAir()) {
+					if (isEmpty(nodePos.below(), verticalChunkIndex, chunk)) {
 						VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
 						BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
 						SVONode belowNode = belowVerticalChunk.getNode(belowPos);
@@ -73,14 +77,7 @@ public class SubvoxelSimulator {
 				BlockPos belowPos = nodePos.below();
 				SVONode belowNode = verticalChunk.getNode(belowPos);
 				if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
-					boolean canFall = true;
-					if (belowPos.getY() % VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL == VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1) {
-						BlockState belowBlockState = chunk.getBlockState(new BlockPos(belowPos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, verticalChunkIndex * 16 + belowPos.getY() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), belowPos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
-						if (!belowBlockState.isAir()) {
-							canFall = false;
-						}
-					}
-					if (canFall) {
+					if (isEmpty(belowPos, verticalChunkIndex, chunk)) {
 						verticalChunk.setNode(belowPos, node);
 						SVONode newNode = new SVONode();
 						newNode.setLeafNode(true);
