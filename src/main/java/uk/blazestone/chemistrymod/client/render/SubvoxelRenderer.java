@@ -1,5 +1,6 @@
 package uk.blazestone.chemistrymod.client.render;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -83,6 +84,7 @@ public class SubvoxelRenderer {
 		poseStack.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 		RenderSystem.enableBlend();
 		RenderSystem.depthMask(false);
+		RenderSystem.blendFunc(GlStateManager.SourceFactor.DST_COLOR, GlStateManager.DestFactor.ZERO);
 		RenderSystem.setShader(GameRenderer::getPositionColorShader);
 		RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 		for (ChunkPos chunkPos : loadedChunks) {
@@ -109,7 +111,6 @@ public class SubvoxelRenderer {
 				if (vertexBuffer != null) {
 					poseStack.pushPose();
 					poseStack.translate(x, y, z);
-					subvoxelMeshes[i].sortQuads(cameraPosition.x - x, cameraPosition.y - y, cameraPosition.z - z);
 					vertexBuffer.bind();
 					vertexBuffer.drawWithShader(new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose()), event.getProjectionMatrix(), Objects.requireNonNull(RenderSystem.getShader()));
 					VertexBuffer.unbind();
