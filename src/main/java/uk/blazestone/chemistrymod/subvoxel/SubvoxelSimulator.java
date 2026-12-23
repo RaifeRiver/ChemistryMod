@@ -21,10 +21,12 @@ import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
 public class SubvoxelSimulator {
 	public static final HashMap<ResourceKey<Level>, ArrayList<ChunkPos>> LOADED_CHUNKS = new HashMap<>();
+	private static final HashSet<ChunkPos> DIRTY_CHUNKS = new HashSet<>();
 
 	@SubscribeEvent
 	public static void onChunkLoad(ChunkEvent.Load event) {
@@ -97,7 +99,7 @@ public class SubvoxelSimulator {
 			}
 			SubvoxelChunk subvoxelChunk = offsetChunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			subvoxelChunk.getVerticalChunks()[y / VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH].setNode(Math.floorMod(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH), y % VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH, Math.floorMod(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH), node);
-			subvoxelChunk.updateAttachment((ServerLevel) chunk.getLevel(), offsetChunk);
+			DIRTY_CHUNKS.add(offsetChunk.getPos());
 		}
 	}
 
@@ -240,9 +242,18 @@ public class SubvoxelSimulator {
 				changed |= simulateNode(verticalChunks, i, verticalChunks[i].getRootNode(), chunk);
 			}
 			if (changed) {
-				subvoxelChunk.updateAttachment(level, chunk);
+				DIRTY_CHUNKS.add(chunkPos);
 			}
 		}
+		for (ChunkPos chunkPos : DIRTY_CHUNKS) {
+			LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+			if (chunk == null || !chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+				continue;
+			}
+			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
+			subvoxelChunk.updateAttachment(level, chunk);
+		}
+		DIRTY_CHUNKS.clear();
 	}
 
 	private static void setActive(VerticalSubvoxelChunk verticalChunk, SVONode node) {
