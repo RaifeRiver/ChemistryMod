@@ -208,7 +208,10 @@ public class SubvoxelMesh {
 			mUploadIndexBuffer = null;
 		}
 		if (bindBuffer) {
-			mUploadIndexBufferBuilder.close();
+			if (mUploadIndexBufferBuilder != null) {
+				mUploadIndexBufferBuilder.close();
+				mUploadIndexBufferBuilder = null;
+			}
 			VertexBuffer.unbind();
 		}
 		if (mEmpty) {

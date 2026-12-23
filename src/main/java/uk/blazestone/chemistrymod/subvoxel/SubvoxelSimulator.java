@@ -17,6 +17,7 @@ import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
@@ -44,17 +45,19 @@ public class SubvoxelSimulator {
 
 	private static boolean isEmpty(BlockPos nodePos, int verticalChunkIndex, LevelChunk chunk) {
 		int y = nodePos.getY() + verticalChunkIndex * VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH;
-		BlockState blockState;
+		BlockState blockState = null;
 		if (nodePos.getX() >= 0 && nodePos.getZ() >= 0 && nodePos.getX() < VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH && nodePos.getZ() < VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH) {
-			blockState = chunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
+			blockState = chunk.getBlockState(new BlockPos(Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)));
 		}
 		else {
 			int chunkX = chunk.getPos().x + Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
 			int chunkZ = chunk.getPos().z + Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
-			LevelChunk offsetChunk = chunk.getLevel().getChunk(chunkX, chunkZ);
-			blockState = offsetChunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15, y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15));
+			LevelChunk offsetChunk = chunk.getLevel().getChunkSource().getChunkNow(chunkX, chunkZ);
+			if (offsetChunk != null) {
+				blockState = offsetChunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15, y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15));
+			}
 		}
-		return blockState.isAir();
+		return blockState != null && blockState.isAir();
 	}
 
 	private static void setNode(BlockPos nodePos, SVONode node, VerticalSubvoxelChunk[] subvoxelChunks, int verticalChunkIndex, LevelChunk chunk) {
@@ -65,7 +68,10 @@ public class SubvoxelSimulator {
 		else {
 			int chunkX = chunk.getPos().x + Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
 			int chunkZ = chunk.getPos().z + Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
-			LevelChunk offsetChunk = chunk.getLevel().getChunk(chunkX, chunkZ);
+			LevelChunk offsetChunk = chunk.getLevel().getChunkSource().getChunkNow(chunkX, chunkZ);
+			if (offsetChunk == null) {
+				return;
+			}
 			if (!offsetChunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 				offsetChunk.setData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE, new SubvoxelChunk((chunk.getHeight() + 15) / 16));
 			}
@@ -83,8 +89,8 @@ public class SubvoxelSimulator {
 		else {
 			int chunkX = chunk.getPos().x + Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
 			int chunkZ = chunk.getPos().z + Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
-			LevelChunk offsetChunk = chunk.getLevel().getChunk(chunkX, chunkZ);
-			if (!offsetChunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+			LevelChunk offsetChunk = chunk.getLevel().getChunkSource().getChunkNow(chunkX, chunkZ);
+			if (offsetChunk == null || !offsetChunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 				return null;
 			}
 			SubvoxelChunk subvoxelChunk = offsetChunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
@@ -136,57 +142,26 @@ public class SubvoxelSimulator {
 				return false;
 			}
 			BlockPos nodePos = verticalChunk.getNodePos(node);
-			if (nodePos.getY() == 0) {
-				if (verticalChunkIndex > 0) {
-					BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
-					if (isEmpty(belowPos, verticalChunkIndex - 1, chunk)) {
-						VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
-						SVONode belowNode = belowVerticalChunk.getNode(belowPos);
-						if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
-							belowVerticalChunk.setNode(belowPos, node);
-							SVONode newNode = new SVONode();
-							newNode.setLeafNode(true);
-							newNode.setFirstChildIndex(0);
-							verticalChunk.setNode(nodePos, newNode);
-							changed = true;
-						}
-						else {
-							belowPos = getRandomSide(belowPos, verticalChunks, verticalChunkIndex - 1, chunk);
-							if (belowPos != null) {
-								setNode(belowPos, node, verticalChunks, verticalChunkIndex - 1, chunk);
-								SVONode newNode = new SVONode();
-								newNode.setLeafNode(true);
-								newNode.setFirstChildIndex(0);
-								verticalChunk.setNode(nodePos, newNode);
-								changed = true;
-							}
-						}
-					}
-				}
-			}
-			else {
+			if (nodePos.getY() != 0 || verticalChunkIndex > 0) {
 				BlockPos belowPos = nodePos.below();
-				SVONode belowNode = verticalChunk.getNode(belowPos);
-				if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
-					if (isEmpty(belowPos, verticalChunkIndex, chunk)) {
-						verticalChunk.setNode(belowPos, node);
-						SVONode newNode = new SVONode();
-						newNode.setLeafNode(true);
-						newNode.setFirstChildIndex(0);
-						verticalChunk.setNode(nodePos, newNode);
-						changed = true;
-					}
+				SVONode belowNode = getNode(belowPos, verticalChunks, verticalChunkIndex, chunk);
+				BlockPos newPos;
+				if ((belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) && isEmpty(belowPos, verticalChunkIndex, chunk)) {
+					newPos = belowPos;
 				}
 				else {
-					belowPos = getRandomSide(nodePos.below(), verticalChunks, verticalChunkIndex, chunk);
-					if (belowPos != null) {
-						setNode(belowPos, node, verticalChunks, verticalChunkIndex, chunk);
-						SVONode newNode = new SVONode();
-						newNode.setLeafNode(true);
-						newNode.setFirstChildIndex(0);
-						verticalChunk.setNode(nodePos, newNode);
-						changed = true;
-					}
+					newPos = getRandomSide(belowPos, verticalChunks, verticalChunkIndex, chunk);
+				}
+				if (newPos == null) {
+					newPos = getRandomSide(nodePos, verticalChunks, verticalChunkIndex, chunk);
+				}
+				if (newPos != null) {
+					setNode(newPos, node, verticalChunks, verticalChunkIndex, chunk);
+					SVONode newNode = new SVONode();
+					newNode.setLeafNode(true);
+					newNode.setFirstChildIndex(0);
+					verticalChunk.setNode(nodePos, newNode);
+					changed = true;
 				}
 			}
 			if (!changed) {
@@ -211,8 +186,13 @@ public class SubvoxelSimulator {
 			}
 		}
 		else if (node.getFirstChildIndex() != -1) {
+			ArrayList<Integer> indices = new ArrayList<>();
 			for (int i = 0; i < 8; i++) {
-				SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, i);
+				indices.add(i);
+			}
+			Collections.shuffle(indices);
+			for (int index : indices) {
+				SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, index);
 				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode, chunk);
 			}
 		}
@@ -229,8 +209,8 @@ public class SubvoxelSimulator {
 			return;
 		}
 		for (ChunkPos chunkPos : loadedChunks) {
-			LevelChunk chunk = level.getChunk(chunkPos.x, chunkPos.z);
-			if (!chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
+			LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+			if (chunk == null || !chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 				continue;
 			}
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
