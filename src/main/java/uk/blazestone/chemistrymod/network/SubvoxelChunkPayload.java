@@ -34,8 +34,7 @@ public record SubvoxelChunkPayload(SubvoxelChunk subvoxelChunk, ChunkPos chunkPo
 		SubvoxelRenderer.SUBVOXEL_MESHES.computeIfPresent(chunkPos, (key, value) -> {
 			for (int i = 0; i < value.length; i++) {
 				if (value[i] != null) {
-					value[i].close();
-					value[i] = null;
+					value[i].generateMesh(subvoxelChunk.getVerticalChunks()[i]);
 				}
 			}
 			return value;

@@ -4,14 +4,28 @@ import com.mojang.blaze3d.vertex.*;
 import uk.blazestone.chemistrymod.subvoxel.SVONode;
 import uk.blazestone.chemistrymod.subvoxel.VerticalSubvoxelChunk;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class SubvoxelMesh {
+	private static final ExecutorService EXECUTOR_SERVICE = Executors.newFixedThreadPool(4);
+
 	private VertexBuffer mVertexBuffer;
-	private ByteBufferBuilder mIndexBuffer;
 	private MeshData.SortState mSortState;
+	private ByteBufferBuilder.Result mUploadIndexBuffer;
+	private MeshData mUploadMeshData;
+	private VerticalSubvoxelChunk mPendingChunk;
+	private ByteBufferBuilder mUploadVertexBufferBuilder;
+	private ByteBufferBuilder mUploadIndexBufferBuilder;
 	private boolean mSorted;
 	private double mLastSortX;
 	private double mLastSortY;
 	private double mLastSortZ;
+	private int mIndexBufferSize;
+	private boolean mGeneratingMesh;
+	private boolean mMeshDirty;
+	private boolean mSortingMesh;
+	private boolean mSortDirty;
 
 	private void addCube(BufferBuilder bufferBuilder, float startX, float startY, float startZ, float endX, float endY, float endZ, int r, int g, int b, int a) {
 		bufferBuilder.addVertex(startX, startY, startZ).setColor(r, g, b, a);
@@ -63,55 +77,140 @@ public class SubvoxelMesh {
 		}
 	}
 
-	public void generateMesh(VerticalSubvoxelChunk subvoxelChunk) {
-		if (mVertexBuffer != null) {
-			mVertexBuffer.close();
-		}
-		BufferBuilder bufferBuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-		generateNodeMesh(bufferBuilder, Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL * 16) + 1, 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
-		MeshData meshData = bufferBuilder.build();
-		if (meshData == null) {
+	public synchronized void generateMesh(VerticalSubvoxelChunk subvoxelChunk) {
+		if (mGeneratingMesh) {
+			mMeshDirty = true;
+			mPendingChunk = subvoxelChunk;
 			return;
 		}
-		mIndexBuffer = new ByteBufferBuilder(meshData.drawState().indexCount() * 4);
-		mSortState = meshData.sortQuads(mIndexBuffer, VertexSorting.byDistance(0.0f, 0.0f, 0.0f));
-		mVertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-		mVertexBuffer.bind();
-		mVertexBuffer.upload(meshData);
-		VertexBuffer.unbind();
+		mGeneratingMesh = true;
+		mMeshDirty = false;
+		EXECUTOR_SERVICE.submit(() -> {
+			try {
+				ByteBufferBuilder byteBufferBuilder = new ByteBufferBuilder(262144);
+				BufferBuilder bufferBuilder = new BufferBuilder(byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+				generateNodeMesh(bufferBuilder, Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL * 16) + 1, 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
+				MeshData meshData = bufferBuilder.build();
+				MeshData.SortState sortState = null;
+				int indexBufferSize = 0;
+				ByteBufferBuilder indexBufferBuilder = null;
+				if (meshData != null) {
+					indexBufferSize = meshData.drawState().indexCount() * 4;
+					indexBufferBuilder = new ByteBufferBuilder(indexBufferSize);
+					sortState = meshData.sortQuads(indexBufferBuilder, VertexSorting.byDistance(0.0f, 0.0f, 0.0f));
+				}
+				synchronized (this) {
+					if (mUploadMeshData != null) {
+						mUploadMeshData.close();
+					}
+					mUploadMeshData = meshData;
+					mSortState = sortState;
+					mIndexBufferSize = indexBufferSize;
+					mUploadVertexBufferBuilder = byteBufferBuilder;
+					mUploadIndexBufferBuilder = indexBufferBuilder;
+				}
+			}
+			catch (Throwable t) {
+				t.printStackTrace();
+			}
+			finally {
+				VerticalSubvoxelChunk remeshChunk = null;
+				synchronized (this) {
+					mGeneratingMesh = false;
+					if (mMeshDirty) {
+						remeshChunk = mPendingChunk;
+						mMeshDirty = false;
+					}
+				}
+				if (remeshChunk != null) {
+					generateMesh(remeshChunk);
+				}
+			}
+		});
 	}
 
-	public void sortQuads(double x, double y, double z) {
+	private void sortQuads() {
+		EXECUTOR_SERVICE.submit(() -> {
+			try {
+				ByteBufferBuilder indexBufferBuilder = new ByteBufferBuilder(mIndexBufferSize);
+				ByteBufferBuilder.Result indexBuffer = mSortState.buildSortedIndexBuffer(indexBufferBuilder, VertexSorting.byDistance((float) mLastSortX, (float) mLastSortY, (float) mLastSortZ));
+				if (indexBuffer == null) {
+					return;
+				}
+				synchronized (this) {
+					mUploadIndexBuffer = indexBuffer;
+					mUploadIndexBufferBuilder = indexBufferBuilder;
+				}
+			}
+			catch (Throwable t) {
+				t.printStackTrace();
+			}
+			finally {
+				boolean resort = false;
+				synchronized (this) {
+					mGeneratingMesh = false;
+					if (mSortDirty) {
+						resort = true;
+						mSortDirty = false;
+					}
+				}
+				if (resort) {
+					sortQuads();
+				}
+			}
+		});
+	}
+
+	public synchronized void sortQuads(double x, double y, double z) {
 		if (mVertexBuffer == null) {
 			return;
 		}
-		if (mSorted && Math.abs(mLastSortX - x) < 0.1f && Math.abs(mLastSortY - y) < 0.1f && Math.abs(mLastSortZ - z) < 0.1f) {
+		if (mSorted && Math.abs(mLastSortX - x) < 0.5f && Math.abs(mLastSortY - y) < 0.5f && Math.abs(mLastSortZ - z) < 0.5f) {
 			return;
 		}
-		ByteBufferBuilder.Result indexBuffer = mSortState.buildSortedIndexBuffer(mIndexBuffer, VertexSorting.byDistance((float) x, (float) y, (float) z));
-		if (indexBuffer == null) {
-			return;
-		}
-		mVertexBuffer.bind();
-		mVertexBuffer.uploadIndexBuffer(indexBuffer);
-		VertexBuffer.unbind();
-		indexBuffer.close();
 		mSorted = true;
+		if (mSortingMesh) {
+			mSortDirty = true;
+			return;
+		}
+		mSortingMesh = true;
+		mSortDirty = false;
 		mLastSortX = x;
 		mLastSortY = y;
 		mLastSortZ = z;
+		sortQuads();
 	}
 
-	public VertexBuffer getVertexBuffer() {
+	public synchronized VertexBuffer getVertexBuffer() {
+		if (mUploadMeshData != null) {
+			if (mVertexBuffer != null) {
+				mVertexBuffer.close();
+			}
+			mVertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+			mVertexBuffer.bind();
+			mVertexBuffer.upload(mUploadMeshData);
+			VertexBuffer.unbind();
+			mUploadMeshData.close();
+			mUploadMeshData = null;
+			mUploadVertexBufferBuilder.close();
+			mUploadIndexBufferBuilder.close();
+		}
+		if (mUploadIndexBuffer != null) {
+			mVertexBuffer.bind();
+			mVertexBuffer.uploadIndexBuffer(mUploadIndexBuffer);
+			VertexBuffer.unbind();
+			mUploadIndexBuffer.close();
+			mUploadIndexBuffer = null;
+			mUploadIndexBufferBuilder.close();
+		}
 		return mVertexBuffer;
 	}
 
-	public void close() {
+	public synchronized void close() {
 		if (mVertexBuffer != null) {
 			mVertexBuffer.close();
 			mVertexBuffer = null;
-			mIndexBuffer.close();
-			mIndexBuffer = null;
+			mSortState = null;
 		}
 	}
 }
