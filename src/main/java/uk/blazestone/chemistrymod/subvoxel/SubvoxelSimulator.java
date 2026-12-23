@@ -47,6 +47,39 @@ public class SubvoxelSimulator {
 		return blockState.isAir();
 	}
 
+	private static BlockPos getRandomSide(BlockPos blockPos, VerticalSubvoxelChunk subvoxelChunk, int verticalChunkIndex, LevelChunk chunk) {
+		ArrayList<BlockPos> emptyPositions = new ArrayList<>();
+		BlockPos northPos = blockPos.north();
+		if (isEmpty(northPos, verticalChunkIndex, chunk)) {
+			SVONode northNode = subvoxelChunk.getNode(northPos);
+			if (northNode == null || northNode.isLeafNode() && northNode.getFirstChildIndex() != 1) {
+				emptyPositions.add(northPos);
+			}
+		}
+		BlockPos southPos = blockPos.south();
+		if (isEmpty(southPos, verticalChunkIndex, chunk)) {
+			SVONode southNode = subvoxelChunk.getNode(southPos);
+			if (southNode == null || southNode.isLeafNode() && southNode.getFirstChildIndex() != 1) {
+				emptyPositions.add(southPos);
+			}
+		}
+		BlockPos eastPos = blockPos.east();
+		if (isEmpty(eastPos, verticalChunkIndex, chunk)) {
+			SVONode eastNode = subvoxelChunk.getNode(eastPos);
+			if (eastNode == null || eastNode.isLeafNode() && eastNode.getFirstChildIndex() != 1) {
+				emptyPositions.add(eastPos);
+			}
+		}
+		BlockPos westPos = blockPos.west();
+		if (isEmpty(westPos, verticalChunkIndex, chunk)) {
+			SVONode westNode = subvoxelChunk.getNode(westPos);
+			if (westNode == null || westNode.isLeafNode() && westNode.getFirstChildIndex() != 1) {
+				emptyPositions.add(westPos);
+			}
+		}
+		return emptyPositions.isEmpty() ? null : emptyPositions.get((int) Math.floor(Math.random() * emptyPositions.size()));
+	}
+
 	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node, LevelChunk chunk) {
 		if (node == null || !node.isActive()) {
 			return false;
@@ -64,13 +97,24 @@ public class SubvoxelSimulator {
 						VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
 						BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
 						SVONode belowNode = belowVerticalChunk.getNode(belowPos);
-						if (belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
+						if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
 							belowVerticalChunk.setNode(belowPos, node);
 							SVONode newNode = new SVONode();
 							newNode.setLeafNode(true);
 							newNode.setFirstChildIndex(0);
 							verticalChunk.setNode(nodePos, newNode);
 							changed = true;
+						}
+						else {
+							belowPos = getRandomSide(nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1), belowVerticalChunk, verticalChunkIndex, chunk);
+							if (belowPos != null) {
+								belowVerticalChunk.setNode(belowPos, node);
+								SVONode newNode = new SVONode();
+								newNode.setLeafNode(true);
+								newNode.setFirstChildIndex(0);
+								verticalChunk.setNode(nodePos, newNode);
+								changed = true;
+							}
 						}
 					}
 				}
@@ -80,6 +124,17 @@ public class SubvoxelSimulator {
 				SVONode belowNode = verticalChunk.getNode(belowPos);
 				if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
 					if (isEmpty(belowPos, verticalChunkIndex, chunk)) {
+						verticalChunk.setNode(belowPos, node);
+						SVONode newNode = new SVONode();
+						newNode.setLeafNode(true);
+						newNode.setFirstChildIndex(0);
+						verticalChunk.setNode(nodePos, newNode);
+						changed = true;
+					}
+				}
+				else {
+					belowPos = getRandomSide(nodePos.below(), verticalChunk, verticalChunkIndex, chunk);
+					if (belowPos != null) {
 						verticalChunk.setNode(belowPos, node);
 						SVONode newNode = new SVONode();
 						newNode.setLeafNode(true);
