@@ -115,7 +115,8 @@ public class VerticalSubvoxelChunk {
 		int currentY = 0;
 		int currentZ = 0;
 		SVONode parentNode = getRootNode();
-		while (depth != 0) {
+		while (depth > 1) {
+			depth--;
 			int newX = currentX | (1 << depth);
 			int newY = currentY | (1 << depth);
 			int newZ = currentZ | (1 << depth);
@@ -147,7 +148,6 @@ public class VerticalSubvoxelChunk {
 				}
 			}
 			parentNode = getChildNode(parentNode, childX, childY, childZ);
-			depth--;
 		}
 		setChildNode(parentNode, (currentX != x ? 1 : 0) | (currentY != y ? 2 : 0) | (currentZ != z ? 4 : 0), node);
 		if (node.isActive()) {
@@ -195,7 +195,7 @@ public class VerticalSubvoxelChunk {
 		int currentY = 0;
 		int currentZ = 0;
 		SVONode childNode = getRootNode();
-		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16) + 1;
+		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16);
 		while (depth > targetDepth) {
 			depth--;
 			int newX = currentX | (1 << depth);

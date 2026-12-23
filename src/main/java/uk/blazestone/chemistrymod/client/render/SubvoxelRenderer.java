@@ -98,8 +98,7 @@ public class SubvoxelRenderer {
 				double y = i * 16.0 + chunk.getMinBuildHeight();
 				double z = chunkPos.z * 16.0;
 				AABB chunkAABB = new AABB(x, y, z, x + 16.0, y + 16.0, z + 16.0);
-				if (!chunkAABB.contains(cameraPosition) && !event.getFrustum().isVisible(chunkAABB)) {
-					profiler.pop();
+				if (!event.getFrustum().isVisible(chunkAABB)) {
 					continue;
 				}
 				if (subvoxelMeshes[i] == null) {

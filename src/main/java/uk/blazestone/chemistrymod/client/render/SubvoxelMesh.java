@@ -95,7 +95,7 @@ public class SubvoxelMesh {
 			try {
 				ByteBufferBuilder byteBufferBuilder = new ByteBufferBuilder(262144);
 				BufferBuilder bufferBuilder = new BufferBuilder(byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-				generateNodeMesh(bufferBuilder, Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL * 16) + 1, 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
+				generateNodeMesh(bufferBuilder, Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL * 16), 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
 				MeshData meshData = bufferBuilder.build();
 				MeshData.SortState sortState = null;
 				int indexBufferSize = 0;

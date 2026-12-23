@@ -93,9 +93,9 @@ public class SubvoxelSimulator {
 			BlockPos nodePos = verticalChunk.getNodePos(node);
 			if (nodePos.getY() == 0) {
 				if (verticalChunkIndex > 0) {
-					if (isEmpty(nodePos.below(), verticalChunkIndex, chunk)) {
+					BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
+					if (isEmpty(belowPos, verticalChunkIndex - 1, chunk)) {
 						VerticalSubvoxelChunk belowVerticalChunk = verticalChunks[verticalChunkIndex - 1];
-						BlockPos belowPos = nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1);
 						SVONode belowNode = belowVerticalChunk.getNode(belowPos);
 						if (belowNode == null || belowNode.isLeafNode() && belowNode.getFirstChildIndex() != 1) {
 							belowVerticalChunk.setNode(belowPos, node);
@@ -106,7 +106,7 @@ public class SubvoxelSimulator {
 							changed = true;
 						}
 						else {
-							belowPos = getRandomSide(nodePos.atY(16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL - 1), belowVerticalChunk, verticalChunkIndex, chunk);
+							belowPos = getRandomSide(nodePos, belowVerticalChunk, verticalChunkIndex - 1, chunk);
 							if (belowPos != null) {
 								belowVerticalChunk.setNode(belowPos, node);
 								SVONode newNode = new SVONode();
@@ -152,7 +152,7 @@ public class SubvoxelSimulator {
 				for (int x = -1; x <= 1; x++) {
 					for (int y = -1; y <= 1; y++) {
 						for (int z = -1; z <= 1; z++) {
-							if (x == 0 && y == 0 && z == 0){
+							if (x == 0 && y == 0 && z == 0) {
 								continue;
 							}
 							SVONode adjacentNode = verticalChunk.getNode(nodePos.offset(x, y, z));
@@ -219,7 +219,7 @@ public class SubvoxelSimulator {
 		if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk verticalSubvoxelChunk = subvoxelChunk.getVerticalChunks()[(blockPos.getY() - chunk.getMinBuildHeight()) / 16];
-			BlockPos nodePos = new BlockPos(blockPos.getX() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, blockPos.getY() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, blockPos.getZ() % 16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
+			BlockPos nodePos = new BlockPos((blockPos.getX() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, (blockPos.getY() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, (blockPos.getZ() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
 			int depth = Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
 			SVONode node = verticalSubvoxelChunk.getNode(nodePos, depth);
 			setActive(verticalSubvoxelChunk, node);
