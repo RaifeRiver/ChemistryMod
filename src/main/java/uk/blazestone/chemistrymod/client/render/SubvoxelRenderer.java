@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -74,6 +75,8 @@ public class SubvoxelRenderer {
 		if (loadedChunks == null) {
 			return;
 		}
+		ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
+		profiler.push("chemistrymod:render_subvoxels");
 		PoseStack poseStack = event.getPoseStack();
 		poseStack.pushPose();
 		Vec3 cameraPosition = event.getCamera().getPosition();
@@ -91,10 +94,12 @@ public class SubvoxelRenderer {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk[] verticalSubvoxelChunks = subvoxelChunk.getVerticalChunks();
 			for (int i = 0; i < verticalSubvoxelChunks.length; i++) {
-				double x = chunkPos.x * 16.0f;
-				double y = i * 16.0f + chunk.getMinBuildHeight();
-				double z = chunkPos.z * 16.0f;
-				if (!event.getFrustum().isVisible(new AABB(x, y, z, x + 16.0f, y + 16.0f, z + 16.0f))) {
+				double x = chunkPos.x * 16.0;
+				double y = i * 16.0 + chunk.getMinBuildHeight();
+				double z = chunkPos.z * 16.0;
+				AABB chunkAABB = new AABB(x, y, z, x + 16.0, y + 16.0, z + 16.0);
+				if (!chunkAABB.contains(cameraPosition) && !event.getFrustum().isVisible(chunkAABB)) {
+					profiler.pop();
 					continue;
 				}
 				if (subvoxelMeshes[i] == null) {
@@ -116,5 +121,6 @@ public class SubvoxelRenderer {
 		poseStack.popPose();
 		RenderSystem.depthMask(true);
 		RenderSystem.disableBlend();
+		profiler.pop();
 	}
 }

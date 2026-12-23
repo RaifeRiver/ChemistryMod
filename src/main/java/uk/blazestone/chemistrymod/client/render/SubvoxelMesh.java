@@ -26,6 +26,12 @@ public class SubvoxelMesh {
 	private boolean mMeshDirty;
 	private boolean mSortingMesh;
 	private boolean mSortDirty;
+	private boolean mEmpty;
+
+	public SubvoxelMesh() {
+		mVertexBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+		mEmpty = true;
+	}
 
 	private void addCube(BufferBuilder bufferBuilder, float startX, float startY, float startZ, float endX, float endY, float endZ, int r, int g, int b, int a) {
 		bufferBuilder.addVertex(startX, startY, startZ).setColor(r, g, b, a);
@@ -72,7 +78,7 @@ public class SubvoxelMesh {
 				float scaledX = x * renderScale;
 				float scaledY = y * renderScale;
 				float scaledZ = z * renderScale;
-				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + renderScale, scaledY + renderScale, scaledZ + renderScale, 254, 0, 254, 10);
+				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + renderScale, scaledY + renderScale, scaledZ + renderScale, 0, 70, 200, 10);
 			}
 		}
 	}
@@ -108,6 +114,9 @@ public class SubvoxelMesh {
 					mIndexBufferSize = indexBufferSize;
 					mUploadVertexBufferBuilder = byteBufferBuilder;
 					mUploadIndexBufferBuilder = indexBufferBuilder;
+					if (meshData == null) {
+						mEmpty = true;
+					}
 				}
 			}
 			catch (Throwable t) {
@@ -148,7 +157,7 @@ public class SubvoxelMesh {
 			finally {
 				boolean resort = false;
 				synchronized (this) {
-					mGeneratingMesh = false;
+					mSortingMesh = false;
 					if (mSortDirty) {
 						resort = true;
 						mSortDirty = false;
@@ -182,26 +191,29 @@ public class SubvoxelMesh {
 	}
 
 	public synchronized VertexBuffer getVertexBuffer() {
-		if (mUploadMeshData != null) {
-			if (mVertexBuffer != null) {
-				mVertexBuffer.close();
-			}
-			mVertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+		boolean bindBuffer = mUploadMeshData != null || mUploadIndexBuffer != null;
+		if (bindBuffer) {
 			mVertexBuffer.bind();
+		}
+		if (mUploadMeshData != null) {
 			mVertexBuffer.upload(mUploadMeshData);
-			VertexBuffer.unbind();
 			mUploadMeshData.close();
 			mUploadMeshData = null;
 			mUploadVertexBufferBuilder.close();
 			mUploadIndexBufferBuilder.close();
+			mEmpty = false;
 		}
 		if (mUploadIndexBuffer != null) {
-			mVertexBuffer.bind();
 			mVertexBuffer.uploadIndexBuffer(mUploadIndexBuffer);
-			VertexBuffer.unbind();
 			mUploadIndexBuffer.close();
 			mUploadIndexBuffer = null;
 			mUploadIndexBufferBuilder.close();
+		}
+		if (bindBuffer) {
+			VertexBuffer.unbind();
+		}
+		if (mEmpty) {
+			return null;
 		}
 		return mVertexBuffer;
 	}
