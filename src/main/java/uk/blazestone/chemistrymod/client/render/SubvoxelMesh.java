@@ -78,7 +78,7 @@ public class SubvoxelMesh {
 				float scaledX = x * renderScale;
 				float scaledY = y * renderScale;
 				float scaledZ = z * renderScale;
-				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + renderScale, scaledY + renderScale, scaledZ + renderScale, 0, 70, 200, 10);
+				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + renderScale, scaledY + renderScale, scaledZ + renderScale, 0, 70, 200, 20);
 			}
 		}
 	}

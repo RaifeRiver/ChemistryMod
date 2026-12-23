@@ -8,6 +8,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -46,18 +48,29 @@ public class SubvoxelSimulator {
 	private static boolean isEmpty(BlockPos nodePos, int verticalChunkIndex, LevelChunk chunk) {
 		int y = nodePos.getY() + verticalChunkIndex * VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH;
 		BlockState blockState = null;
+		Level level = chunk.getLevel();
+		BlockPos blockPos = null;
+		ChunkPos chunkPos;
 		if (nodePos.getX() >= 0 && nodePos.getZ() >= 0 && nodePos.getX() < VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH && nodePos.getZ() < VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH) {
-			blockState = chunk.getBlockState(new BlockPos(Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)));
+			blockPos = new BlockPos(Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL));
+			blockState = chunk.getBlockState(blockPos);
+			chunkPos = chunk.getPos();
 		}
 		else {
 			int chunkX = chunk.getPos().x + Math.floorDiv(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
 			int chunkZ = chunk.getPos().z + Math.floorDiv(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
-			LevelChunk offsetChunk = chunk.getLevel().getChunkSource().getChunkNow(chunkX, chunkZ);
+			chunkPos = new ChunkPos(chunkX, chunkZ);
+			LevelChunk offsetChunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
 			if (offsetChunk != null) {
-				blockState = offsetChunk.getBlockState(new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15, y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15));
+				blockPos = new BlockPos(nodePos.getX() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15, y / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL + chunk.getMinBuildHeight(), nodePos.getZ() / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL & 15);
+				blockState = offsetChunk.getBlockState(blockPos);
 			}
 		}
-		return blockState != null && blockState.isAir();
+		double scale = 1.0 / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL;
+		double startX = Math.floorMod(nodePos.getX(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
+		double startY = (nodePos.getY() % VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
+		double startZ = Math.floorMod(nodePos.getZ(), VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL) * scale;
+		return blockState != null && !Shapes.joinIsNotEmpty(blockState.getCollisionShape(level, blockPos.offset(chunkPos.x * 16, 0, chunkPos.z * 16)), Shapes.create(startX, startY, startZ, startX + scale, startY + scale, startZ + scale), BooleanOp.AND);
 	}
 
 	private static void setNode(BlockPos nodePos, SVONode node, VerticalSubvoxelChunk[] subvoxelChunks, int verticalChunkIndex, LevelChunk chunk) {
@@ -245,15 +258,13 @@ public class SubvoxelSimulator {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk verticalSubvoxelChunk = subvoxelChunk.getVerticalChunks()[(blockPos.getY() - chunk.getMinBuildHeight()) / 16];
 			BlockPos nodePos = new BlockPos((blockPos.getX() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, (blockPos.getY() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL, (blockPos.getZ() & 15) * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
-			int depth = Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL);
-			SVONode node = verticalSubvoxelChunk.getNode(nodePos, depth);
+			SVONode node = verticalSubvoxelChunk.getNode(nodePos, 4);
 			setActive(verticalSubvoxelChunk, node);
 			subvoxelChunk.updateAttachment(level, chunk);
 		}
 	}
 
-	@SubscribeEvent
-	public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
+	private static void onBlockEvent(BlockEvent event) {
 		if (!(event.getLevel() instanceof ServerLevel level)) {
 			return;
 		}
@@ -262,5 +273,15 @@ public class SubvoxelSimulator {
 		for (Direction direction : Direction.values()) {
 			setBlockActive(updatePos.relative(direction), level);
 		}
+	}
+
+	@SubscribeEvent
+	public static void onEntityPlaceBlock(BlockEvent.EntityPlaceEvent event) {
+		onBlockEvent(event);
+	}
+
+	@SubscribeEvent
+	public static void onBreakBlock(BlockEvent.BreakEvent event) {
+		onBlockEvent(event);
 	}
 }
