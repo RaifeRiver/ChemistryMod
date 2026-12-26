@@ -72,7 +72,9 @@ public class SubvoxelRenderer {
 		LOADED_CHUNKS.remove(level.dimension());
 		for (SubvoxelMesh[] meshes : SUBVOXEL_MESHES.values()) {
 			for (SubvoxelMesh mesh : meshes) {
-				mesh.close();
+				if (mesh != null) {
+					mesh.close();
+				}
 			}
 		}
 		SUBVOXEL_MESHES.clear();
