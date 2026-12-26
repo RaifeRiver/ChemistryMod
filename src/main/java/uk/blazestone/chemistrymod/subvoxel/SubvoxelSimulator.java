@@ -19,14 +19,29 @@ import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Random;
 
 @EventBusSubscriber(modid = ChemistryMod.MODID)
 public class SubvoxelSimulator {
 	public static final HashMap<ResourceKey<Level>, ArrayList<ChunkPos>> LOADED_CHUNKS = new HashMap<>();
 	private static final HashSet<ChunkPos> DIRTY_CHUNKS = new HashSet<>();
+	private static final Random RANDOM = new Random();
+	private static final int[][] INDEX_CHOICES = new int[][] {
+			{0, 1, 4, 5}, {0, 1, 5, 4},
+			{0, 4, 1, 5}, {0, 4, 5, 1},
+			{0, 5, 1, 4}, {0, 5, 4, 1},
+			{1, 0, 4, 5}, {1, 0, 5, 4},
+			{1, 4, 0, 5}, {1, 4, 5, 0},
+			{1, 5, 0, 4}, {1, 5, 4, 0},
+			{4, 0, 1, 5}, {4, 0, 5, 1},
+			{4, 1, 0, 5}, {4, 1, 5, 0},
+			{4, 5, 0, 1}, {4, 5, 1, 0},
+			{5, 0, 1, 4}, {5, 0, 4, 1},
+			{5, 1, 0, 4}, {5, 1, 4, 0},
+			{5, 4, 0, 1}, {5, 4, 1, 0}
+	};
 
 	@SubscribeEvent
 	public static void onChunkLoad(ChunkEvent.Load event) {
@@ -197,13 +212,10 @@ public class SubvoxelSimulator {
 								continue;
 							}
 							BlockPos adjacentPos = nodePos.offset(x, y, z);
-							if (adjacentPos.getX() < 0 || adjacentPos.getY() < 0 || adjacentPos.getZ() < 0 || adjacentPos.getX() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH || adjacentPos.getY() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH || adjacentPos.getZ() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH) {
-								continue;
-							}
-							SVONode adjacentNode = verticalChunk.getNode(adjacentPos);
+							SVONode adjacentNode = getNode(adjacentPos, verticalChunks, verticalChunkIndex, chunk);
 							if (adjacentNode != null && adjacentNode.getFirstChildIndex() == 1) {
 								adjacentNode.setActive(true);
-								verticalChunk.setNode(adjacentPos, adjacentNode);
+								setNode(adjacentPos, adjacentNode, verticalChunks, verticalChunkIndex, chunk);
 							}
 						}
 					}
@@ -211,21 +223,22 @@ public class SubvoxelSimulator {
 			}
 		}
 		else {
-			ArrayList<Integer> indices = new ArrayList<>();
-			for (int i = 0; i < 8; i++) {
-				indices.add(i);
-			}
-			Collections.shuffle(indices);
 			depth--;
-			for (int index : indices) {
-				SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, index);
-				if (childNode.isLeafNode() && childNode.getFirstChildIndex() != 1) {
-					continue;
+			for (int y = 0; y < 2; y++) {
+				int[] indices = INDEX_CHOICES[RANDOM.nextInt(INDEX_CHOICES.length)];
+				for (int index : indices) {
+					if (y == 1) {
+						index |= 2;
+					}
+					SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, index);
+					if (childNode.isLeafNode() && childNode.getFirstChildIndex() != 1) {
+						continue;
+					}
+					int xOffset = (index & 1) == 1 ? 1 << depth : 0;
+					int yOffset = y << depth;
+					int zOffset = (index & 4) == 4 ? 1 << depth : 0;
+					changed |= simulateNode(verticalChunks, verticalChunkIndex, nodePos.offset(xOffset, yOffset, zOffset), childNode, chunk, depth);
 				}
-				int xOffset = (index & 1) == 1 ? 1 << depth : 0;
-				int yOffset = (index & 2) == 2 ? 1 << depth : 0;
-				int zOffset = (index & 4) == 4 ? 1 << depth : 0;
-				changed |= simulateNode(verticalChunks, verticalChunkIndex, nodePos.offset(xOffset, yOffset, zOffset), childNode, chunk, depth);
 			}
 		}
 		return changed;
