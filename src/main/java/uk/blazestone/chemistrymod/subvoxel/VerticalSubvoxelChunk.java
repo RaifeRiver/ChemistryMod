@@ -13,20 +13,24 @@ import java.util.stream.LongStream;
 public class VerticalSubvoxelChunk {
 	public static final Codec<VerticalSubvoxelChunk> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
 			Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("nodes").forGetter(VerticalSubvoxelChunk::getNodes),
-			Codec.INT.fieldOf("node_count").forGetter(VerticalSubvoxelChunk::getNodeCount)
+			Codec.INT.fieldOf("node_count").forGetter(VerticalSubvoxelChunk::getNodeCount),
+			Codec.INT.fieldOf("unused_count").forGetter(VerticalSubvoxelChunk::getUnusedCount)
 	).apply(instance, VerticalSubvoxelChunk::new));
 
 	public static final StreamCodec<ByteBuf, VerticalSubvoxelChunk> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()).map((list) -> list.stream().mapToLong(Long::longValue).toArray(), (array) -> Arrays.stream(array).boxed().toList()), VerticalSubvoxelChunk::getNodes,
 			ByteBufCodecs.INT, VerticalSubvoxelChunk::getNodeCount,
+			ByteBufCodecs.INT, VerticalSubvoxelChunk::getUnusedCount,
 			VerticalSubvoxelChunk::new
 	);
 
 	public static final int SUBVOXELS_PER_VOXEL = 4;
 	public static final int SUBVOXELS_PER_CHUNK_LENGTH = SUBVOXELS_PER_VOXEL * 16;
+	private static final int COMPACTION_THRESHOLD = 8192;
 
 	private long[] mNodes;
 	private int mNodeCount;
+	private int mUnusedCount;
 
 	public VerticalSubvoxelChunk() {
 		mNodes = new long[1];
@@ -36,9 +40,10 @@ public class VerticalSubvoxelChunk {
 		mNodeCount = 1;
 	}
 
-	public VerticalSubvoxelChunk(long[] nodes, int nodeCount) {
+	public VerticalSubvoxelChunk(long[] nodes, int nodeCount, int unusedCount) {
 		mNodes = nodes;
 		mNodeCount = nodeCount;
+		mUnusedCount = unusedCount;
 	}
 
 	public long[] getNodes() {
@@ -47,6 +52,10 @@ public class VerticalSubvoxelChunk {
 
 	public int getNodeCount() {
 		return mNodeCount;
+	}
+
+	public int getUnusedCount() {
+		return mUnusedCount;
 	}
 
 	public SVONode getRootNode() {
@@ -72,7 +81,13 @@ public class VerticalSubvoxelChunk {
 
 	public SVONode getChildNode(SVONode node, int index) {
 		if (node.isLeafNode()) {
-			return null;
+			SVONode childNode = new SVONode();
+			childNode.setLeafNode(true);
+			childNode.setIndex(node.getIndex());
+			childNode.setFirstChildIndex(node.getFirstChildIndex());
+			childNode.setParentNode(node);
+			childNode.setActive(node.isActive());
+			return childNode;
 		}
 		if (node.getFirstChildIndex() == -1) {
 			return null;
@@ -86,26 +101,57 @@ public class VerticalSubvoxelChunk {
 	}
 
 	public void setChildNode(SVONode parent, int childIndex, SVONode node) {
-		if (parent.getFirstChildIndex() == -1) {
+		int firstChildIndex = parent.getFirstChildIndex();
+		boolean isLeafNode = parent.isLeafNode();
+		if (parent.getFirstChildIndex() == -1 || isLeafNode) {
 			if (mNodes.length < mNodeCount + 8) {
 				mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
 			}
 			parent.setFirstChildIndex(mNodeCount);
+			parent.setLeafNode(false);
 			mNodes[parent.getIndex()] = parent.pack();
 			for (int i = 0; i < 8; i++) {
 				SVONode childNode = new SVONode();
-				childNode.setFirstChildIndex(-1);
+				childNode.setFirstChildIndex(firstChildIndex);
+				childNode.setLeafNode(isLeafNode);
+				childNode.setActive(parent.isActive() || node.isActive());
 				mNodes[mNodeCount++] = childNode.pack();
 			}
+			firstChildIndex = parent.getFirstChildIndex();
 		}
-		childIndex += parent.getFirstChildIndex();
-		node.setIndex(childIndex);
-		mNodes[childIndex] = node.pack();
+		int absoluteIndex = childIndex + firstChildIndex;
+		node.setIndex(absoluteIndex);
+		mNodes[absoluteIndex] = node.pack();
 		if (node.isActive()) {
-			while (parent != null) {
-				parent.setActive(true);
+			SVONode currentNode = parent;
+			while (currentNode != null) {
+				currentNode.setActive(true);
+				mNodes[currentNode.getIndex()] = currentNode.pack();
+				currentNode = currentNode.getParentNode();
+			}
+		}
+		if (node.isLeafNode() && !node.isActive()) {
+			boolean equal = true;
+			SVONode tempNode = new SVONode();
+			for (int i = 0; i < 8; i++) {
+				if (i == childIndex) {
+					continue;
+				}
+				tempNode.unpack(mNodes[firstChildIndex + i]);
+				if (tempNode.isActive() || !node.contentsEqual(tempNode)) {
+					equal = false;
+				}
+			}
+			if (equal) {
+				for (int i = 0; i < 8; i++) {
+					tempNode.unpack(mNodes[firstChildIndex + i]);
+					mNodes[firstChildIndex + i] = tempNode.pack();
+				}
+				parent.setLeafNode(true);
+				parent.setFirstChildIndex(node.getFirstChildIndex());
+				parent.setActive(false);
 				mNodes[parent.getIndex()] = parent.pack();
-				parent = parent.getParentNode();
+				mUnusedCount += 8;
 			}
 		}
 	}
@@ -136,56 +182,35 @@ public class VerticalSubvoxelChunk {
 				childZ = 1;
 				currentZ = newZ;
 			}
-			if (parentNode.getFirstChildIndex() == -1) {
+			boolean isLeafNode = parentNode.isLeafNode();
+			if (isLeafNode || parentNode.getFirstChildIndex() == -1) {
 				if (mNodes.length < mNodeCount + 8) {
 					mNodes = Arrays.copyOf(mNodes, Math.max(mNodeCount + 8, mNodes.length * 2));
+				}
+				int firstChildIndex = -1;
+				if (isLeafNode) {
+					firstChildIndex = parentNode.getFirstChildIndex();
+					parentNode.setLeafNode(false);
 				}
 				parentNode.setFirstChildIndex(mNodeCount);
 				mNodes[parentNode.getIndex()] = parentNode.pack();
 				for (int i = 0; i < 8; i++) {
 					SVONode childNode = new SVONode();
-					childNode.setFirstChildIndex(-1);
+					childNode.setFirstChildIndex(firstChildIndex);
+					if (isLeafNode) {
+						childNode.setLeafNode(true);
+					}
+					childNode.setActive(parentNode.isActive());
 					mNodes[mNodeCount++] = childNode.pack();
 				}
 			}
 			parentNode = getChildNode(parentNode, childX, childY, childZ);
 		}
 		setChildNode(parentNode, (currentX != x ? 1 : 0) | (currentY != y ? 2 : 0) | (currentZ != z ? 4 : 0), node);
-		if (node.isActive()) {
-			while (parentNode != null) {
-				parentNode.setActive(true);
-				mNodes[parentNode.getIndex()] = parentNode.pack();
-				parentNode = parentNode.getParentNode();
-			}
-		}
 	}
 
 	public void setNode(BlockPos pos, SVONode node) {
 		setNode(pos.getX(), pos.getY(), pos.getZ(), node);
-	}
-
-	public BlockPos getNodePos(SVONode node) {
-		int depth = 0;
-		int x = 0;
-		int y = 0;
-		int z = 0;
-		SVONode parentNode = node;
-		while (parentNode != null && parentNode.getParentNode() != null) {
-			SVONode parentParentNode = parentNode.getParentNode();
-			int relativePosition = parentNode.getIndex() - parentParentNode.getFirstChildIndex();
-			x |= (relativePosition & 1) == 1 ? 1 << depth : 0;
-			y |= (relativePosition >> 1 & 1) == 1 ? 1 << depth : 0;
-			z |= (relativePosition >> 2 & 1) == 1 ? 1 << depth : 0;
-			parentNode = parentParentNode;
-			depth++;
-		}
-		int targetDepth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16);
-		if (depth < targetDepth) {
-			x <<= targetDepth - depth;
-			y <<= targetDepth - depth;
-			z <<= targetDepth - depth;
-		}
-		return new BlockPos(x, y, z);
 	}
 
 	public SVONode getNode(int x, int y, int z, int targetDepth) {
@@ -218,9 +243,9 @@ public class VerticalSubvoxelChunk {
 			if (childNode == null) {
 				return null;
 			}
-		}
-		if (depth == 0) {
-			childNode.setLeafNode(true);
+			if (childNode.isLeafNode()) {
+				return childNode;
+			}
 		}
 		return childNode;
 	}
@@ -247,5 +272,51 @@ public class VerticalSubvoxelChunk {
 				parentNode = parentNode.getParentNode();
 			}
 		}
+	}
+
+	private int addCompactedNode(long[] newNodes, int newNodeCount, int nodeIndex, int[] indexMap, SVONode tempNode) {
+		tempNode.unpack(mNodes[nodeIndex]);
+		int newIndex = indexMap[nodeIndex];
+		if (newIndex == -1) {
+			newIndex = newNodeCount++;
+		}
+		if (tempNode.isLeafNode()) {
+			newNodes[newIndex] = tempNode.pack();
+		}
+		else {
+			int oldFirstIndex = tempNode.getFirstChildIndex();
+			if (oldFirstIndex != -1) {
+				int firstIndex = indexMap[oldFirstIndex];
+				if (firstIndex == -1) {
+					firstIndex = newNodeCount;
+					indexMap[oldFirstIndex] = firstIndex;
+					newNodeCount += 8;
+				}
+				tempNode.setFirstChildIndex(firstIndex);
+				newNodes[newIndex] = tempNode.pack();
+				for (int i = 0; i < 8; i++) {
+					indexMap[oldFirstIndex + i] = firstIndex + i;
+					newNodeCount = addCompactedNode(newNodes, newNodeCount, oldFirstIndex + i, indexMap, tempNode);
+				}
+			}
+			else {
+				newNodes[newIndex] = tempNode.pack();
+			}
+		}
+		return newNodeCount;
+	}
+
+	public void compact() {
+		if (mUnusedCount < COMPACTION_THRESHOLD) {
+			return;
+		}
+		int usedCount = mNodeCount - mUnusedCount;
+		long[] newNodes = new long[usedCount];
+		int[] indexMap = new int[mNodeCount];
+		Arrays.fill(indexMap, -1);
+		SVONode tempNode = new SVONode();
+		mNodeCount = addCompactedNode(newNodes, 0, 0, indexMap, tempNode);
+		mNodes = newNodes;
+		mUnusedCount = 0;
 	}
 }

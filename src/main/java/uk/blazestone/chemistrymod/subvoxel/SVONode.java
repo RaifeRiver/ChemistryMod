@@ -8,9 +8,13 @@ public class SVONode {
 	private int mIndex;
 
 	public void unpack(long packed) {
-		mActive = (packed & 0x1) == 1;
-		mLeafNode = (packed >> 1 & 0x1) == 1;
+		mActive = (packed & 1) == 1;
+		mLeafNode = (packed >> 1 & 1) == 1;
 		mFirstChildIndex = (int) (packed >> 2);
+		if (mFirstChildIndex == -1) {
+			mLeafNode = true;
+			mFirstChildIndex = 0;
+		}
 	}
 
 	public void setActive(boolean active) {
@@ -63,5 +67,12 @@ public class SVONode {
 		packed |= mLeafNode ? 2 : 0;
 		packed |= (long) mFirstChildIndex << 2L;
 		return packed;
+	}
+
+	public boolean contentsEqual(SVONode node) {
+		if (mLeafNode != node.mLeafNode) {
+			return false;
+		}
+		return mFirstChildIndex == node.mFirstChildIndex;
 	}
 }

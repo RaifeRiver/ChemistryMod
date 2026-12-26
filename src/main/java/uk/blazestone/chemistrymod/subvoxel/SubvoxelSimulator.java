@@ -153,17 +153,16 @@ public class SubvoxelSimulator {
 		return emptyPositions.isEmpty() ? null : emptyPositions.get((int) Math.floor(Math.random() * emptyPositions.size()));
 	}
 
-	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, SVONode node, LevelChunk chunk) {
+	private static boolean simulateNode(VerticalSubvoxelChunk[] verticalChunks, int verticalChunkIndex, BlockPos nodePos, SVONode node, LevelChunk chunk, int depth) {
 		if (node == null || !node.isActive()) {
 			return false;
 		}
-		VerticalSubvoxelChunk verticalChunk = verticalChunks[verticalChunkIndex];
 		boolean changed = false;
-		if (node.isLeafNode()) {
+		if (depth == 0) {
 			if (node.getFirstChildIndex() == 0) {
 				return false;
 			}
-			BlockPos nodePos = verticalChunk.getNodePos(node);
+			VerticalSubvoxelChunk verticalChunk = verticalChunks[verticalChunkIndex];
 			if (nodePos.getY() != 0 || verticalChunkIndex > 0) {
 				BlockPos belowPos = nodePos.below();
 				SVONode belowNode = getNode(belowPos, verticalChunks, verticalChunkIndex, chunk);
@@ -197,25 +196,36 @@ public class SubvoxelSimulator {
 							if (x == 0 && y == 0 && z == 0) {
 								continue;
 							}
-							SVONode adjacentNode = verticalChunk.getNode(nodePos.offset(x, y, z));
+							BlockPos adjacentPos = nodePos.offset(x, y, z);
+							if (adjacentPos.getX() < 0 || adjacentPos.getY() < 0 || adjacentPos.getZ() < 0 || adjacentPos.getX() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH || adjacentPos.getY() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH || adjacentPos.getZ() >= VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH) {
+								continue;
+							}
+							SVONode adjacentNode = verticalChunk.getNode(adjacentPos);
 							if (adjacentNode != null && adjacentNode.getFirstChildIndex() == 1) {
 								adjacentNode.setActive(true);
-								verticalChunk.updateNode(adjacentNode);
+								verticalChunk.setNode(adjacentPos, adjacentNode);
 							}
 						}
 					}
 				}
 			}
 		}
-		else if (node.getFirstChildIndex() != -1) {
+		else {
 			ArrayList<Integer> indices = new ArrayList<>();
 			for (int i = 0; i < 8; i++) {
 				indices.add(i);
 			}
 			Collections.shuffle(indices);
+			depth--;
 			for (int index : indices) {
 				SVONode childNode = verticalChunks[verticalChunkIndex].getChildNode(node, index);
-				changed |= simulateNode(verticalChunks, verticalChunkIndex, childNode, chunk);
+				if (childNode.isLeafNode() && childNode.getFirstChildIndex() != 1) {
+					continue;
+				}
+				int xOffset = (index & 1) == 1 ? 1 << depth : 0;
+				int yOffset = (index & 2) == 2 ? 1 << depth : 0;
+				int zOffset = (index & 4) == 4 ? 1 << depth : 0;
+				changed |= simulateNode(verticalChunks, verticalChunkIndex, nodePos.offset(xOffset, yOffset, zOffset), childNode, chunk, depth);
 			}
 		}
 		return changed;
@@ -237,9 +247,11 @@ public class SubvoxelSimulator {
 			}
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
 			VerticalSubvoxelChunk[] verticalChunks = subvoxelChunk.getVerticalChunks();
+			int depth = Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK_LENGTH);
 			boolean changed = false;
 			for (int i = 0; i < verticalChunks.length; i++) {
-				changed |= simulateNode(verticalChunks, i, verticalChunks[i].getRootNode(), chunk);
+				changed |= simulateNode(verticalChunks, i, new BlockPos(0, 0, 0), verticalChunks[i].getRootNode(), chunk, depth);
+				verticalChunks[i].compact();
 			}
 			if (changed) {
 				DIRTY_CHUNKS.add(chunkPos);

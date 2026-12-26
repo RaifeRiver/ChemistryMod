@@ -68,7 +68,12 @@ public class SubvoxelMesh {
 				float scaledX = x * renderScale;
 				float scaledY = y * renderScale;
 				float scaledZ = z * renderScale;
-				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + renderScale, scaledY + renderScale, scaledZ + renderScale, 230, 240, 250, 255);
+				float scale = (1 << depth) * renderScale;
+				float colourScale = scale * 4.0f;
+				float red = 230 / 255.0f * colourScale;
+				float green = 240 / 255.0f * colourScale;
+				float blue = 250 / 255.0f * colourScale;
+				addCube(bufferBuilder, scaledX, scaledY, scaledZ, scaledX + scale, scaledY + scale, scaledZ + scale, (int) (red * 255.0), (int) (green * 255.0), (int) (blue * 255.0), 255);
 			}
 		}
 	}
