@@ -20,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.joml.Matrix4f;
 import uk.blazestone.chemistrymod.ChemistryMod;
 import uk.blazestone.chemistrymod.registry.ChemistryModAttachmentTypes;
@@ -61,6 +62,20 @@ public class SubvoxelRenderer {
 			}
 			return null;
 		});
+	}
+
+	@SubscribeEvent
+	public static void onLevelUnload(LevelEvent.Unload event) {
+		if (!(event.getLevel() instanceof ClientLevel level)) {
+			return;
+		}
+		LOADED_CHUNKS.remove(level.dimension());
+		for (SubvoxelMesh[] meshes : SUBVOXEL_MESHES.values()) {
+			for (SubvoxelMesh mesh : meshes) {
+				mesh.close();
+			}
+		}
+		SUBVOXEL_MESHES.clear();
 	}
 
 	@SubscribeEvent

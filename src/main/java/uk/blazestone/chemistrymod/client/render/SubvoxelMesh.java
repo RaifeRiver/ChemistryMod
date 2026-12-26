@@ -106,10 +106,13 @@ public class SubvoxelMesh {
 				synchronized (this) {
 					if (mUploadMeshData != null) {
 						mUploadMeshData.close();
+						mUploadVertexBufferBuilder.close();
 					}
 					mUploadMeshData = meshData;
 					mUploadVertexBufferBuilder = byteBufferBuilder;
 					if (meshData == null) {
+						mUploadVertexBufferBuilder.close();
+						mUploadVertexBufferBuilder = null;
 						mEmpty = true;
 					}
 				}
