@@ -24,6 +24,7 @@ import uk.blazestone.chemistrymod.datagen.ChemistryModElementProvider;
 import uk.blazestone.chemistrymod.network.SubvoxelChunkPayload;
 import uk.blazestone.chemistrymod.registry.*;
 import uk.blazestone.chemistrymod.subvoxel.SubvoxelChunk;
+import uk.blazestone.chemistrymod.subvoxel.VerticalSubvoxelChunk;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -70,7 +71,10 @@ public class ChemistryMod {
 		LevelChunk chunk = event.getChunk();
 		if (chunk.hasData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE)) {
 			SubvoxelChunk subvoxelChunk = chunk.getData(ChemistryModAttachmentTypes.SUBVOXEL_CHUNK_ATTACHMENT_TYPE);
-			PacketDistributor.sendToPlayer(event.getPlayer(), new SubvoxelChunkPayload(subvoxelChunk, chunk.getPos()));
+			VerticalSubvoxelChunk[] verticalChunks = subvoxelChunk.getVerticalChunks();
+			for (int i = 0; i < verticalChunks.length; i++) {
+				PacketDistributor.sendToPlayer(event.getPlayer(), new SubvoxelChunkPayload(verticalChunks[i], i, chunk.getPos()));
+			}
 		}
 	}
 }
