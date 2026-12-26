@@ -14,6 +14,17 @@ repositories {
     maven {
         url = "https://www.ebi.ac.uk/intact/maven/nexus/content/repositories/ebi-repo/"
     }
+
+    exclusiveContent {
+        forRepository {
+            maven {
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
 }
 
 base {
@@ -75,6 +86,8 @@ sourceSets.main.resources {
 dependencies {
     jarJar(implementation "uk.ac.ebi.beam:beam-core:1.4")
     additionalRuntimeClasspath "uk.ac.ebi.beam:beam-core:1.4"
+
+    runtimeOnly "maven.modrinth:l6YH9Als:v5qtqRQi"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
