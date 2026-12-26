@@ -66,11 +66,10 @@ public class SubvoxelMesh {
 			if (node.getFirstChildIndex() == 1) {
 				int renderDepth = Math.min(1, depth);
 				int cubes = 1 << (depth - renderDepth);
-				float renderScale = 1.0f / VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL;
-				float scaledX = x * renderScale;
-				float scaledY = y * renderScale;
-				float scaledZ = z * renderScale;
-				float scale = (1 << renderDepth) * renderScale;
+				float scaledX = x * VerticalSubvoxelChunk.VOXELS_PER_SUBVOXEL;
+				float scaledY = y * VerticalSubvoxelChunk.VOXELS_PER_SUBVOXEL;
+				float scaledZ = z * VerticalSubvoxelChunk.VOXELS_PER_SUBVOXEL;
+				float scale = (1 << renderDepth) * VerticalSubvoxelChunk.VOXELS_PER_SUBVOXEL;
 				float colourScale = scale * 4.0f;
 				float red = 230 / 255.0f * colourScale;
 				float green = 240 / 255.0f * colourScale;
@@ -101,7 +100,7 @@ public class SubvoxelMesh {
 			try {
 				ByteBufferBuilder byteBufferBuilder = new ByteBufferBuilder(262144);
 				BufferBuilder bufferBuilder = new BufferBuilder(byteBufferBuilder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-				generateNodeMesh(bufferBuilder, Integer.numberOfTrailingZeros(VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL * 16), 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
+				generateNodeMesh(bufferBuilder, VerticalSubvoxelChunk.MAX_DEPTH, 0, 0, 0, subvoxelChunk, subvoxelChunk.getRootNode());
 				MeshData meshData = bufferBuilder.build();
 				synchronized (this) {
 					if (mUploadMeshData != null) {

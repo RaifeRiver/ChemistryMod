@@ -25,12 +25,15 @@ public class VerticalSubvoxelChunk {
 	);
 
 	public static final int SUBVOXELS_PER_VOXEL = 4;
-	public static final int SUBVOXELS_PER_CHUNK_LENGTH = SUBVOXELS_PER_VOXEL * 16;
+	public static final int SUBVOXELS_PER_CHUNK = SUBVOXELS_PER_VOXEL * 16;
 	private static final int COMPACTION_THRESHOLD = 8192;
+	public static final float VOXELS_PER_SUBVOXEL = 1.0f / SUBVOXELS_PER_VOXEL;
+	public static final int MAX_DEPTH = Integer.numberOfLeadingZeros(SUBVOXELS_PER_CHUNK);
 
 	private long[] mNodes;
 	private int mNodeCount;
 	private int mUnusedCount;
+	private boolean mDirty;
 
 	public VerticalSubvoxelChunk() {
 		mNodes = new long[1];
@@ -38,12 +41,14 @@ public class VerticalSubvoxelChunk {
 		rootNode.setFirstChildIndex(-1);
 		mNodes[0] = rootNode.pack();
 		mNodeCount = 1;
+		mDirty = true;
 	}
 
 	public VerticalSubvoxelChunk(long[] nodes, int nodeCount, int unusedCount) {
 		mNodes = nodes;
 		mNodeCount = nodeCount;
 		mUnusedCount = unusedCount;
+		mDirty = true;
 	}
 
 	public long[] getNodes() {
@@ -160,7 +165,7 @@ public class VerticalSubvoxelChunk {
 	}
 
 	public void setNode(int x, int y, int z, SVONode node) {
-		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16);
+		int depth = MAX_DEPTH;
 		int currentX = 0;
 		int currentY = 0;
 		int currentZ = 0;
@@ -221,7 +226,7 @@ public class VerticalSubvoxelChunk {
 		int currentY = 0;
 		int currentZ = 0;
 		SVONode childNode = getRootNode();
-		int depth = Integer.numberOfTrailingZeros(SUBVOXELS_PER_VOXEL * 16);
+		int depth = MAX_DEPTH;
 		while (depth > targetDepth) {
 			depth--;
 			int newX = currentX | (1 << depth);
@@ -259,10 +264,6 @@ public class VerticalSubvoxelChunk {
 
 	public SVONode getNode(BlockPos pos, int targetDepth) {
 		return getNode(pos.getX(), pos.getY(), pos.getZ(), targetDepth);
-	}
-
-	public SVONode getNode(BlockPos pos) {
-		return getNode(pos, 0);
 	}
 
 	public void updateNode(SVONode node) {
@@ -321,5 +322,14 @@ public class VerticalSubvoxelChunk {
 		mNodeCount = addCompactedNode(newNodes, 0, 0, indexMap, tempNode);
 		mNodes = newNodes;
 		mUnusedCount = 0;
+		mDirty = true;
+	}
+
+	public boolean isDirty() {
+		return mDirty;
+	}
+
+	public void setDirty(boolean dirty) {
+		mDirty = dirty;
 	}
 }

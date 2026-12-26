@@ -39,7 +39,7 @@ public class ChemistryModCommand {
 								node.setLeafNode(true);
 								node.setFirstChildIndex(1);
 								node.setActive(true);
-								subvoxelChunk.getVerticalChunks()[blockPos.getY() / (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)].setNode(blockPos.getX(), blockPos.getY() % (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), blockPos.getZ(), node);
+								subvoxelChunk.getVerticalChunks()[blockPos.getY() / VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK].setNode(blockPos.getX(), blockPos.getY() % VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK, blockPos.getZ(), node);
 								subvoxelChunk.updateAttachment(level, chunk);
 								return Command.SINGLE_SUCCESS;
 							})
@@ -96,7 +96,7 @@ public class ChemistryModCommand {
 												node.setLeafNode(true);
 												node.setFirstChildIndex(1);
 												node.setActive(true);
-												subvoxelChunk.getVerticalChunks()[y / (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL)].setNode(x, y % (16 * VerticalSubvoxelChunk.SUBVOXELS_PER_VOXEL), z, node);
+												subvoxelChunk.getVerticalChunks()[y / VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK].setNode(x, y % VerticalSubvoxelChunk.SUBVOXELS_PER_CHUNK, z, node);
 											}
 										}
 									}

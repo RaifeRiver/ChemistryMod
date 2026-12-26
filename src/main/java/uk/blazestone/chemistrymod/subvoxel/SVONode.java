@@ -9,7 +9,7 @@ public class SVONode {
 
 	public void unpack(long packed) {
 		mActive = (packed & 1) == 1;
-		mLeafNode = (packed >> 1 & 1) == 1;
+		mLeafNode = (packed & 2) == 2;
 		mFirstChildIndex = (int) (packed >> 2);
 		if (mFirstChildIndex == -1) {
 			mLeafNode = true;
