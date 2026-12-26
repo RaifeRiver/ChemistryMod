@@ -65,7 +65,7 @@ public class SubvoxelRenderer {
 
 	@SubscribeEvent
 	public static void renderLevelStage(RenderLevelStageEvent event) {
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
 			return;
 		}
 		ClientLevel level = Minecraft.getInstance().level;
